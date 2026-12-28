@@ -1824,3 +1824,13 @@ observation_id,observed_at,event,item_id,auction_type_id,lot_id,family,title,pri
 1823,2026-12-28T21:25:56Z,ended,4,4,685304,vehicles,2021 Honda Odyssey,35100,AED,228,2026-12-28T21:19:43Z,ended,finalize
 1824,2026-12-28T21:25:56Z,ended,1,4,685303,vehicles,2011 Infiniti QX56,28000,AED,187,2026-12-28T21:16:43Z,ended,finalize
 1825,2026-12-28T21:25:56Z,ended,2,4,685302,vehicles,2016 Nissan Patrol,41000,AED,159,2026-12-28T21:16:44Z,ended,finalize
+1826,2026-12-28T21:29:20Z,listing,23,4,675412,vehicles,2003 Nissan Urvan,200,AED,1,2026-12-29T14:00:00Z,active,listing_api
+1827,2026-12-28T21:29:20Z,listing,84,4,675550,vehicles,2006 Honda MRV,200,AED,1,2026-12-29T14:00:00Z,active,listing_api
+1828,2026-12-28T21:29:20Z,listing,89,4,675620,vehicles,2006 Range Rover Sport,200,AED,1,2026-12-29T14:00:00Z,active,listing_api
+1829,2026-12-28T21:29:20Z,listing,151,4,683078,vehicles,2008 BMW 730,300,AED,2,2026-12-29T14:00:00Z,active,listing_api
+1830,2026-12-28T21:29:20Z,listing,183,4,683111,vehicles,2012 Volkswagen Golf GTI,1200,AED,9,2026-12-29T14:00:00Z,active,listing_api
+1831,2026-12-28T21:29:20Z,listing,404,4,683967,vehicles,2014 Nissan Versa,1200,AED,2,2026-12-29T14:00:00Z,active,listing_api
+1832,2026-12-28T21:29:20Z,listing,409,4,683986,vehicles,2021 Ford Ecosport,300,AED,2,2026-12-29T14:00:00Z,active,listing_api
+1833,2026-12-28T21:29:20Z,listing,520,4,685301,vehicles,2013 Nissan Patrol,5300,AED,7,2026-12-29T14:00:00Z,active,listing_api
+1834,2026-12-28T21:29:20Z,listing,551,4,685865,vehicles,2019 Honda Odyssey,500,AED,4,2026-12-29T14:00:00Z,active,listing_api
+1835,2026-12-28T21:29:20Z,removed,1532,14,80492,plates_buy_now,Plate 33321 Code M,14900,AED,,,removed,finalize

@@ -1,26 +1,27 @@
 {
   "schema_version": 1,
   "app_version": "1.0.0",
-  "generated_at": "2026-12-28T21:26:54Z",
+  "generated_at": "2026-12-28T21:29:38Z",
   "status": "ok",
   "database": {
-    "bytes": 1568768,
+    "bytes": 1712128,
     "total_items": 1795,
-    "active_items": 1791,
+    "active_items": 1790,
     "items_by_status": {
-      "active": 1791,
-      "ended": 4
+      "active": 1790,
+      "ended": 4,
+      "removed": 1
     },
     "details_by_status": {
-      "ok": 13,
-      "pending": 1780,
+      "ok": 15,
+      "pending": 1778,
       "unavailable": 2
     },
-    "observations": 1825,
+    "observations": 1835,
     "active_by_family": {
       "vehicles": 1319,
       "surplus": 103,
-      "plates_buy_now": 287,
+      "plates_buy_now": 286,
       "properties": 52,
       "plates_online": 30
     },
@@ -71,7 +72,7 @@
         "auction_type_id": 14,
         "family": "plates_buy_now",
         "label": "Fujairah Plates Buy Now",
-        "count": 46
+        "count": 45
       },
       {
         "auction_type_id": 58,
@@ -104,49 +105,55 @@
     }
   },
   "assets": {
-    "downloaded_images": 0,
-    "downloaded_documents": 20,
-    "pending": 550,
+    "downloaded_images": 8,
+    "downloaded_documents": 22,
+    "pending": 625,
     "failed": 0,
-    "downloaded_bytes": 14720739,
+    "downloaded_bytes": 16092118,
     "by_kind_status": [
       {
         "kind": "document",
         "status": "downloaded",
-        "count": 20,
-        "bytes": 14720739
+        "count": 22,
+        "bytes": 15620734
+      },
+      {
+        "kind": "image",
+        "status": "downloaded",
+        "count": 8,
+        "bytes": 471384
       },
       {
         "kind": "image",
         "status": "pending",
-        "count": 550,
+        "count": 625,
         "bytes": 0
       }
     ]
   },
   "last_run": {
-    "id": 2,
-    "started_at": "2026-12-28T21:25:12Z",
-    "finished_at": "2026-12-28T21:26:54Z",
+    "id": 3,
+    "started_at": "2026-12-28T21:28:45Z",
+    "finished_at": "2026-12-28T21:29:38Z",
     "status": "ok",
     "mode": "sync",
     "exit_code": 0,
-    "prev_active": 1795,
-    "active_seen": 1790,
+    "prev_active": 1791,
+    "active_seen": 1789,
     "new_items": 0,
-    "observations_added": 30,
-    "ended_count": 4,
-    "removed_count": 0,
-    "details_ok": 5,
+    "observations_added": 10,
+    "ended_count": 0,
+    "removed_count": 1,
+    "details_ok": 2,
     "details_unavailable": 0,
     "details_errors": 0,
-    "assets_downloaded": 20,
+    "assets_downloaded": 10,
     "assets_failed": 0,
-    "bytes_downloaded": 14720739,
+    "bytes_downloaded": 1371379,
     "errors": [],
     "warnings": [],
     "summary": {
-      "prev_active": 1795,
+      "prev_active": 1791,
       "active_sources": [
         {
           "family": "vehicles",
@@ -222,45 +229,45 @@
           "family": "plates_buy_now",
           "auction_type_id": 27,
           "label": "Ajman Plates Buy Now",
-          "seen": 64,
-          "total_count": 64
+          "seen": 63,
+          "total_count": 63
         }
       ],
       "problem_sources": [],
       "counts_at_snapshot": {
-        "seen": 1790,
+        "seen": 1789,
         "new_items": 0,
-        "observations_added": 30,
-        "ended": 4,
-        "removed": 0
+        "observations_added": 10,
+        "ended": 0,
+        "removed": 1
       },
       "details": {
-        "candidates": 5,
-        "ok": 5,
+        "candidates": 2,
+        "ok": 2,
         "unavailable": 0,
         "errors": 0,
-        "limit": 5,
+        "limit": 2,
         "refresh_days": 30
       },
       "media": {
         "enabled": true,
         "image_mode": "all",
-        "attempted": 20,
-        "downloaded": 20,
+        "attempted": 10,
+        "downloaded": 10,
         "failed": 0,
-        "bytes_downloaded": 14720739,
+        "bytes_downloaded": 1371379,
         "budget_reached": true,
-        "max_files": 20,
+        "max_files": 10,
         "max_mb": 25
       },
-      "http_requests": 78,
+      "http_requests": 65,
       "app_version": "1.0.0",
       "parser_version": 1,
       "active_by_type_after": {
         "4": 1319,
         "5": 76,
         "9": 52,
-        "14": 46,
+        "14": 45,
         "16": 65,
         "18": 53,
         "23": 59,
@@ -271,9 +278,9 @@
       },
       "exports": {
         "items": 1795,
-        "active_items": 1791,
-        "price_history": 1825,
-        "assets": 570
+        "active_items": 1790,
+        "price_history": 1835,
+        "assets": 655
       }
     }
   },
