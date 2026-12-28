@@ -1,27 +1,27 @@
 {
   "schema_version": 1,
   "app_version": "1.0.0",
-  "generated_at": "2026-12-28T21:29:38Z",
+  "generated_at": "2026-12-28T21:52:56Z",
   "status": "ok",
   "database": {
-    "bytes": 1712128,
+    "bytes": 1781760,
     "total_items": 1795,
-    "active_items": 1790,
+    "active_items": 1789,
     "items_by_status": {
-      "active": 1790,
+      "active": 1789,
       "ended": 4,
-      "removed": 1
+      "removed": 2
     },
     "details_by_status": {
-      "ok": 15,
-      "pending": 1778,
+      "ok": 16,
+      "pending": 1777,
       "unavailable": 2
     },
-    "observations": 1835,
+    "observations": 1865,
     "active_by_family": {
       "vehicles": 1319,
       "surplus": 103,
-      "plates_buy_now": 286,
+      "plates_buy_now": 285,
       "properties": 52,
       "plates_online": 30
     },
@@ -48,7 +48,7 @@
         "auction_type_id": 27,
         "family": "plates_buy_now",
         "label": "Ajman Plates Buy Now",
-        "count": 64
+        "count": 63
       },
       {
         "auction_type_id": 23,
@@ -105,55 +105,55 @@
     }
   },
   "assets": {
-    "downloaded_images": 8,
-    "downloaded_documents": 22,
-    "pending": 625,
+    "downloaded_images": 17,
+    "downloaded_documents": 23,
+    "pending": 579,
     "failed": 0,
-    "downloaded_bytes": 16092118,
+    "downloaded_bytes": 16694747,
     "by_kind_status": [
       {
         "kind": "document",
         "status": "downloaded",
-        "count": 22,
-        "bytes": 15620734
+        "count": 23,
+        "bytes": 15874621
       },
       {
         "kind": "image",
         "status": "downloaded",
-        "count": 8,
-        "bytes": 471384
+        "count": 17,
+        "bytes": 820126
       },
       {
         "kind": "image",
         "status": "pending",
-        "count": 625,
+        "count": 579,
         "bytes": 0
       }
     ]
   },
   "last_run": {
-    "id": 3,
-    "started_at": "2026-12-28T21:28:45Z",
-    "finished_at": "2026-12-28T21:29:38Z",
+    "id": 4,
+    "started_at": "2026-12-28T21:52:04Z",
+    "finished_at": "2026-12-28T21:52:56Z",
     "status": "ok",
     "mode": "sync",
     "exit_code": 0,
-    "prev_active": 1791,
-    "active_seen": 1789,
+    "prev_active": 1790,
+    "active_seen": 1788,
     "new_items": 0,
-    "observations_added": 10,
+    "observations_added": 30,
     "ended_count": 0,
     "removed_count": 1,
-    "details_ok": 2,
+    "details_ok": 1,
     "details_unavailable": 0,
     "details_errors": 0,
     "assets_downloaded": 10,
     "assets_failed": 0,
-    "bytes_downloaded": 1371379,
+    "bytes_downloaded": 602629,
     "errors": [],
     "warnings": [],
     "summary": {
-      "prev_active": 1791,
+      "prev_active": 1790,
       "active_sources": [
         {
           "family": "vehicles",
@@ -222,8 +222,8 @@
           "family": "plates_buy_now",
           "auction_type_id": 23,
           "label": "Sharjah Plates Buy Now",
-          "seen": 59,
-          "total_count": 59
+          "seen": 58,
+          "total_count": 58
         },
         {
           "family": "plates_buy_now",
@@ -235,19 +235,34 @@
       ],
       "problem_sources": [],
       "counts_at_snapshot": {
-        "seen": 1789,
+        "seen": 1788,
         "new_items": 0,
-        "observations_added": 10,
+        "observations_added": 30,
         "ended": 0,
         "removed": 1
       },
       "details": {
-        "candidates": 2,
-        "ok": 2,
+        "candidates": 1,
+        "ok": 1,
         "unavailable": 0,
         "errors": 0,
-        "limit": 2,
+        "limit": 1,
         "refresh_days": 30
+      },
+      "retention": {
+        "retention_days": 5,
+        "skipped_reason": null,
+        "expired_items": 0,
+        "dropped_unfinished_assets": 77,
+        "deleted_objects": 0,
+        "freed_bytes": 0,
+        "kept_shared_objects": 0,
+        "removed_downloaded_assets": 0,
+        "failed_objects": 0,
+        "warnings": []
+      },
+      "storage_hygiene": {
+        "state_versions_deleted": 0
       },
       "media": {
         "enabled": true,
@@ -255,12 +270,12 @@
         "attempted": 10,
         "downloaded": 10,
         "failed": 0,
-        "bytes_downloaded": 1371379,
+        "bytes_downloaded": 602629,
         "budget_reached": true,
         "max_files": 10,
         "max_mb": 25
       },
-      "http_requests": 65,
+      "http_requests": 64,
       "app_version": "1.0.0",
       "parser_version": 1,
       "active_by_type_after": {
@@ -271,21 +286,22 @@
         "16": 65,
         "18": 53,
         "23": 59,
-        "27": 64,
+        "27": 63,
         "39": 5,
         "40": 22,
         "58": 30
       },
       "exports": {
         "items": 1795,
-        "active_items": 1790,
-        "price_history": 1835,
-        "assets": 655
+        "active_items": 1789,
+        "price_history": 1865,
+        "assets": 619
       }
     }
   },
   "storage": {
     "data_dir": "data",
-    "media_public_url": null
+    "media_public_url": null,
+    "media_retention_days": 5
   }
 }
