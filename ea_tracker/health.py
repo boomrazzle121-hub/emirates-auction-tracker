@@ -110,11 +110,16 @@ def build_health(store: Store, settings: Settings) -> dict[str, Any]:
             "downloaded_bytes": asset_bytes,
             "by_kind_status": assets_by_kind_status,
         },
+        "property_reopen": store.reopen_counts(),
         "last_run": last_run,
         "storage": {
             "data_dir": str(settings.data_dir),
             "media_public_url": settings.media_public_url or None,
             "media_retention_days": settings.media_retention_days,
+            "image_format": settings.image_format if settings.optimize_images else "original",
+            "image_quality": settings.image_quality if settings.optimize_images else None,
+            "image_max_edge": settings.image_max_edge if settings.optimize_images else None,
+            "skip_image_families": sorted(settings.skip_image_families),
         },
     }
     return health
@@ -292,9 +297,23 @@ def format_doctor(report: dict[str, Any]) -> str:
         f"({assets.get('downloaded_bytes', 0) / (1024 * 1024):.1f} MB), pending={assets.get('pending', 0)}, "
         f"failed={assets.get('failed', 0)}",
     ]
-    retention_days = (health.get("storage") or {}).get("media_retention_days")
+    storage = health.get("storage") or {}
+    retention_days = storage.get("media_retention_days")
     if retention_days:
         lines.append(f"Media retention: {retention_days} day(s) after auction end")
+    skip_families = storage.get("skip_image_families")
+    if skip_families is not None or storage.get("image_format"):
+        lines.append(
+            "Media policy: "
+            f"format={storage.get('image_format') or 'default'} quality={storage.get('image_quality')} "
+            f"max_edge={storage.get('image_max_edge')} image_skip={','.join(skip_families or []) or 'none'}"
+        )
+    reopen = health.get("property_reopen") or {}
+    if reopen:
+        lines.append(
+            f"Properties reopen list: open={reopen.get('open', 0)} episodes={reopen.get('episodes', 0)} "
+            f"reopened={reopen.get('reopened', 0)}"
+        )
     for check in report.get("checks", []):
         mark = "ok" if check["ok"] else "!!"
         lines.append(f"[{mark}] {check['name']}: {check['message']}")

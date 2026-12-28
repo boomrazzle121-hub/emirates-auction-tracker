@@ -9,6 +9,7 @@ from typing import Any
 from .config import (
     API_BASE,
     BUY_NOW_TYPES,
+    PREVIOUS_PROPERTIES_SPEC,
     SOURCE_SPECS,
     WEB_BASE,
     SourceSpec,
@@ -20,6 +21,7 @@ from .normalize import (
     absolute_url,
     as_scalar_str,
     clean_inline,
+    clean_text,
     fallback_detail_url,
     parse_float,
     parse_int,
@@ -28,6 +30,10 @@ from .normalize import (
 )
 
 logger = logging.getLogger("ea_tracker.sources")
+
+# The listing APIs accept large pages (verified up to 1000 vehicles in one
+# response). Big pages mean fewer requests and fast closing-time polling.
+DEFAULT_PAGE_SIZE = 1000
 
 API_HEADERS = {
     "Accept": "application/json, text/plain, */*",
@@ -45,7 +51,9 @@ def _f(selected: list | None = None, *, strings: bool = False) -> dict[str, Any]
     return {"Filter": values, "IsSelected": bool(values)}
 
 
-def build_payload(payload_kind: str, auction_type_id: int, page_index: int, page_size: int = 120) -> dict[str, Any]:
+def build_payload(
+    payload_kind: str, auction_type_id: int, page_index: int, page_size: int = DEFAULT_PAGE_SIZE
+) -> dict[str, Any]:
     """Build the exact request body the site's Next.js client sends for each listing page."""
     page_size = max(1, int(page_size))
     if payload_kind == "vehicles":
@@ -67,8 +75,8 @@ def build_payload(payload_kind: str, auction_type_id: int, page_index: int, page
             "OrderByColumn": "",
             "IsDesc": False,
         }
-    if payload_kind == "properties":
-        return {
+    if payload_kind in ("properties", "properties_previous"):
+        payload = {
             "PropertyFilterRequest": {
                 "CategoryIds": _f(),
                 "EmiratesIds": _f(),
@@ -83,6 +91,10 @@ def build_payload(payload_kind: str, auction_type_id: int, page_index: int, page
             "OrderByColumn": "",
             "IsDesc": False,
         }
+        if payload_kind == "properties_previous":
+            # Same /api/Properties endpoint as the /previousauctions page uses.
+            payload["IsPrevious"] = True
+        return payload
     if payload_kind == "surplus":
         return {
             "SurplusFilterRequest": {
@@ -231,6 +243,22 @@ def normalize_listing_item(raw: dict[str, Any], spec: SourceSpec) -> ListingItem
     emirate = as_scalar_str(raw.get("EmirateName"))
     location = clean_inline(raw.get("Address"))
 
+    # "Properties available for reopen" listing (IsPrevious=true): ended
+    # properties whose auction can be reopened by bidding the ReOpenPrice.
+    reopen_price = None
+    reopen_price_str = as_scalar_str(raw.get("ReOpenPriceStr"))
+    remove_at = None
+    description = None
+    if spec.payload_kind == "properties_previous" or raw.get("ReOpenPrice") is not None:
+        reopen_price = parse_int(raw.get("ReOpenPrice"))
+        if reopen_price is None:
+            reopen_price = parse_int(reopen_price_str)
+        if reopen_price is not None and not reopen_price_str:
+            reopen_price_str = f"{reopen_price:,}"
+        if raw.get("DateToRemoveTimestamp") is not None:
+            remove_at = parse_iso_utc(raw.get("DateToRemoveTimestamp"))
+        description = clean_text(raw.get("Description"))
+
     return ListingItem(
         auction_type_id=type_id,
         lot_id=lot_id,
@@ -255,6 +283,10 @@ def normalize_listing_item(raw: dict[str, Any], spec: SourceSpec) -> ListingItem
         plate_code=plate_code,
         plate_pattern=as_scalar_str(raw.get("PlatePattern")),
         main_image_url=absolute_url(main_image) if main_image else None,
+        description=description,
+        reopen_price=reopen_price,
+        reopen_price_str=reopen_price_str,
+        remove_at=remove_at,
     )
 
 
@@ -262,7 +294,7 @@ def fetch_source(
     http: HttpClient,
     spec: SourceSpec,
     *,
-    page_size: int = 120,
+    page_size: int = DEFAULT_PAGE_SIZE,
     max_pages: int = 100,
 ) -> FetchOutcome:
     """Pull every page for one auction type. Never raises for HTTP/network problems."""
@@ -382,6 +414,11 @@ def fetch_source(
     else:
         logger.warning("%s (%s): reached max_pages=%d", label_for_type(spec.auction_type_id), spec.endpoint, max_pages)
     return FetchOutcome(spec=spec, status="ok", items=items, http_status=200, total_count=total_count)
+
+
+def fetch_previous_properties(http: HttpClient, *, page_size: int = DEFAULT_PAGE_SIZE) -> FetchOutcome:
+    """Fetch the 'Properties available for Re Open' listing (ended properties that can reopen)."""
+    return fetch_source(http, PREVIOUS_PROPERTIES_SPEC, page_size=page_size)
 
 
 def pull_all_sources(http: HttpClient) -> list[FetchOutcome]:

@@ -31,6 +31,11 @@ class ListingItem:
     plate_code: str | None = None
     plate_pattern: str | None = None
     main_image_url: str | None = None
+    # Extra fields used by the "properties available for reopen" listing.
+    description: str | None = None
+    reopen_price: int | None = None
+    reopen_price_str: str | None = None
+    remove_at: str | None = None
 
 
 @dataclass
@@ -81,6 +86,9 @@ class UpsertResult:
     item_id: int
     is_new: bool
     changed: bool
+    event: str = "listing"
+    extended: bool = False
+    reopened: bool = False
 
 
 @dataclass

@@ -1,8 +1,8 @@
 import unittest
 
-from ea_tracker.config import SOURCE_BY_TYPE, SOURCE_SPECS, SourceSpec
+from ea_tracker.config import PREVIOUS_PROPERTIES_SPEC, SOURCE_BY_TYPE, SOURCE_SPECS, SourceSpec
 from ea_tracker.net import HttpResponse
-from ea_tracker.sources import build_payload, fetch_source, normalize_listing_item
+from ea_tracker.sources import build_payload, fetch_previous_properties, fetch_source, normalize_listing_item
 
 
 def _response(payload, status=200):
@@ -30,7 +30,7 @@ class SourceTests(unittest.TestCase):
     def test_payloads_carry_auction_type(self):
         p = build_payload("vehicles", 4, 0)
         self.assertEqual(p["VehicleFilterRequest"]["AuctionTypeId"], 4)
-        self.assertEqual(p["PageSize"], 120)
+        self.assertEqual(p["PageSize"], 1000)
         p = build_payload("surplus", 40, 2)
         self.assertEqual(p["SurplusFilterRequest"]["AuctionTypeId"], 40)
         self.assertEqual(p["PageIndex"], 2)
@@ -38,6 +38,10 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(p["PlateFilterRequest"]["AuctionTypeId"], 58)
         p = build_payload("properties", 9, 0)
         self.assertIn("PropertyFilterRequest", p)
+        self.assertNotIn("IsPrevious", p)
+        prev = build_payload("properties_previous", 9, 0)
+        self.assertTrue(prev["IsPrevious"])
+        self.assertIn("PropertyFilterRequest", prev)
 
     def test_source_catalog_covers_current_public_families(self):
         counts = {}
@@ -113,6 +117,61 @@ class SourceTests(unittest.TestCase):
         self.assertIsNone(bn.bids)
         self.assertIn("buy-now/273525/14", bn.url)
         self.assertEqual(bn.title, "Plate H 69909")
+
+    def test_normalize_previous_property_reopen_fields(self):
+        raw = {
+            "Id": 23260,
+            "Lot": 23260,
+            "PropertyId": 10702,
+            "Title": "Residential / Commercial BLDG",
+            "CurrentPriceStr": "55,000,000",
+            "ReOpenPrice": 62330000,
+            "ReOpenPriceStr": "62,330,000",
+            "Bids": 17,
+            "EndDate": "2026-12-09T17:12:41",
+            "DateToRemoveTimestamp": 1798871003,
+            "EmirateName": "Dubai",
+            "Address": "AL Twar Fifth  ",
+            "AreaInFoot": "25500",
+            "Description": "<p>Building details &amp; notes</p>",
+            "SharingLink": "https://www.emiratesauction.com/auctions/properties/23260/9",
+        }
+        item = normalize_listing_item(raw, PREVIOUS_PROPERTIES_SPEC)
+        self.assertIsNotNone(item)
+        self.assertEqual(item.family, "properties")
+        self.assertEqual(item.auction_type_id, 9)
+        self.assertEqual(item.lot_id, "23260")
+        self.assertEqual(item.current_price, 55000000)
+        self.assertEqual(item.bids, 17)
+        self.assertEqual(item.ends_at, "2026-12-09T13:12:41Z")
+        self.assertEqual(item.reopen_price, 62330000)
+        self.assertEqual(item.reopen_price_str, "62,330,000")
+        self.assertEqual(item.remove_at, "2027-01-02T06:23:23Z")
+        self.assertEqual(item.description, "Building details & notes")
+
+    def test_fetch_previous_properties_sends_is_previous(self):
+        payload = {
+            "Data": [
+                {
+                    "Id": 23260,
+                    "Title": "Building",
+                    "CurrentPriceStr": "55,000,000",
+                    "ReOpenPrice": 62330000,
+                    "ReOpenPriceStr": "62,330,000",
+                    "Bids": 17,
+                    "EndDate": "2026-12-09T17:12:41",
+                }
+            ],
+            "TotalCount": 1,
+            "AuctionTypeId": 9,
+        }
+        http = FakeHttp([_response(payload)])
+        out = fetch_previous_properties(http)
+        self.assertEqual(out.status, "ok")
+        self.assertEqual(len(out.items), 1)
+        self.assertEqual(out.items[0].reopen_price, 62330000)
+        self.assertEqual(http.calls[0][0], "https://apiv8.emiratesauction.net/api/Properties")
+        self.assertTrue(http.calls[0][1]["IsPrevious"])
 
     def test_pagination_dedup_and_stop(self):
         spec = SOURCE_BY_TYPE[4]

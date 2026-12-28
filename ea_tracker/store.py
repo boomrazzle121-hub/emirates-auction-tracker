@@ -13,6 +13,7 @@ from typing import Any, Iterable
 from .config import (
     APP_VERSION,
     BUY_NOW_TYPES,
+    DETAIL_SKIP_FAMILIES,
     PARSER_VERSION,
     SCHEMA_VERSION,
     family_for_type,
@@ -126,6 +127,29 @@ CREATE TABLE IF NOT EXISTS assets (
 CREATE INDEX IF NOT EXISTS idx_assets_status ON assets(status, kind, position, item_id);
 CREATE INDEX IF NOT EXISTS idx_assets_item ON assets(item_id, kind);
 CREATE INDEX IF NOT EXISTS idx_assets_stored_path ON assets(stored_path);
+
+-- One row per episode of a property sitting in the "available for Re Open"
+-- listing (ended properties that can restart by bidding the ReOpenPrice).
+-- An episode is open while closed_at IS NULL; closed_at + close_reason record
+-- whether the lot was reopened, its reopen window expired, or it just vanished.
+CREATE TABLE IF NOT EXISTS reopen_listings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    auction_type_id INTEGER NOT NULL,
+    lot_id TEXT NOT NULL,
+    price INTEGER,
+    bids INTEGER,
+    reopen_price INTEGER,
+    reopen_price_str TEXT,
+    ends_at TEXT,
+    remove_at TEXT,
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    closed_at TEXT,
+    close_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_reopen_item ON reopen_listings(item_id, closed_at);
+CREATE INDEX IF NOT EXISTS idx_reopen_open ON reopen_listings(closed_at);
 
 CREATE TABLE IF NOT EXISTS run_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -269,6 +293,7 @@ class Store:
             "SELECT * FROM items WHERE auction_type_id = ? AND lot_id = ?",
             (item.auction_type_id, item.lot_id),
         ).fetchone()
+        detail_skipped = item.family in DETAIL_SKIP_FAMILIES
         if row is None:
             cur = self.conn.execute(
                 _ITEM_INSERT_SQL,
@@ -279,7 +304,7 @@ class Store:
                     item.url,
                     item.title,
                     item.subtitle,
-                    None,
+                    item.description,
                     item.currency or "AED",
                     item.current_price,
                     item.price_str,
@@ -309,10 +334,10 @@ class Store:
                     now_iso,
                     now_iso,
                     now_iso,
-                    "pending",
-                    None,
+                    "skipped" if detail_skipped else "pending",
+                    now_iso if detail_skipped else None,
                     0,
-                    None,
+                    "detail pages skipped by policy" if detail_skipped else None,
                     0,
                     None,
                     None,
@@ -326,22 +351,33 @@ class Store:
             self._insert_observation(
                 item_id, now_iso, "listing", item.current_price, item.bids, item.ends_at, "active", "listing_api"
             )
-            return UpsertResult(item_id=item_id, is_new=True, changed=True)
+            return UpsertResult(item_id=item_id, is_new=True, changed=True, event="listing")
 
         item_id = int(row["id"])
         changed = _obs_differs(row, item.current_price, item.bids, item.ends_at, item.is_buy_now)
         prev_status = row["status"]
+        reopened = prev_status != "active"
+        # Last-second bids push an auction's end time later. Mark such listing
+        # observations as `extended` so the history shows how the close moved.
+        extended = bool(
+            not reopened and row["ends_at"] and item.ends_at and item.ends_at > row["ends_at"]
+        )
         if changed:
             detail_status = row["detail_status"]
-            # A lot that reappears after ending/removal (or whose detail page was
-            # missing) is treated as a fresh listing: re-fetch details, which also
-            # re-queues any media that retention removed earlier.
-            if prev_status != "active" and detail_status in ("unavailable", "ok"):
+            # A lot that reappears after ending/removal (for example a property
+            # reopened from the previous-auctions list) is treated as a fresh
+            # listing: re-fetch details, which also re-queues any media retention
+            # removed earlier. Plate families never need detail pages.
+            if detail_skipped:
+                detail_status = "skipped"
+            elif reopened and detail_status in ("unavailable", "ok", "skipped"):
                 detail_status = "pending"
+            event = "reopened" if reopened else ("extended" if extended else "listing")
             self.conn.execute(
                 """
                 UPDATE items SET
                     family = ?, url = ?, title = ?, subtitle = COALESCE(?, subtitle),
+                    description = COALESCE(?, description),
                     currency = ?, current_price = ?, price_str = ?, bids = ?,
                     min_increment = COALESCE(?, min_increment), ends_at = ?, end_raw = ?,
                     status = 'active', is_buy_now = ?, classification_id = COALESCE(?, classification_id),
@@ -360,6 +396,7 @@ class Store:
                     item.url,
                     item.title or row["title"],
                     item.subtitle,
+                    item.description,
                     item.currency or row["currency"] or "AED",
                     item.current_price,
                     item.price_str,
@@ -385,21 +422,29 @@ class Store:
                 ),
             )
             self._insert_observation(
-                item_id, now_iso, "listing", item.current_price, item.bids, item.ends_at, "active", "listing_api"
+                item_id, now_iso, event, item.current_price, item.bids, item.ends_at, "active", "listing_api"
             )
-            return UpsertResult(item_id=item_id, is_new=False, changed=True)
+            return UpsertResult(
+                item_id=item_id,
+                is_new=False,
+                changed=True,
+                event=event,
+                extended=extended,
+                reopened=reopened,
+            )
 
         self.conn.execute(
             """
             UPDATE items SET
                 url = COALESCE(?, url), title = COALESCE(?, title),
+                description = COALESCE(description, ?),
                 main_image_url = COALESCE(main_image_url, ?),
                 last_seen_at = ?, missing_count = 0, updated_at = ?
             WHERE id = ?
             """,
-            (item.url, item.title, item.main_image_url, now_iso, now_iso, item_id),
+            (item.url, item.title, item.description, item.main_image_url, now_iso, now_iso, item_id),
         )
-        return UpsertResult(item_id=item_id, is_new=False, changed=False)
+        return UpsertResult(item_id=item_id, is_new=False, changed=False, event="listing")
 
     def _insert_observation(
         self,
@@ -462,6 +507,205 @@ class Store:
             else:
                 removed += 1
         return {"ended": ended, "removed": removed}
+
+    # ------------------------------------------------------------------
+    # Detail policy (plate families are fully described by listing data)
+    # ------------------------------------------------------------------
+    def skip_details_for_families(self, families: Iterable[str], now_iso: str) -> int:
+        """Mark pending details of listing-only families as skipped and drop their queue rows."""
+        fams = sorted({str(f).strip().lower() for f in families if str(f).strip()})
+        if not fams:
+            return 0
+        marks = ",".join("?" for _ in fams)
+        cur = self.conn.execute(
+            f"""
+            UPDATE items SET
+                detail_status = 'skipped',
+                detail_fetched_at = COALESCE(detail_fetched_at, ?),
+                detail_error = COALESCE(detail_error, 'detail pages skipped by policy'),
+                updated_at = ?
+            WHERE detail_status IN ('pending', 'error') AND family IN ({marks})
+            """,
+            [now_iso, now_iso, *fams],
+        )
+        # Unfinished queue rows for these families would never be downloaded.
+        self.conn.execute(
+            f"""
+            DELETE FROM assets
+            WHERE status IN ('pending', 'failed')
+              AND item_id IN (SELECT id FROM items WHERE family IN ({marks}))
+            """,
+            fams,
+        )
+        return int(cur.rowcount or 0)
+
+    # ------------------------------------------------------------------
+    # Properties available for reopen (previous-auctions listing)
+    # ------------------------------------------------------------------
+    def upsert_reopen_listing(self, item: ListingItem, now_iso: str) -> tuple[int, bool]:
+        """Record one row of the reopen listing; returns (item_id, started_new_episode).
+
+        The property may already exist from its original active auction; if the
+        tracker first meets it in the reopen list, a minimal ended item row is
+        created (with the description the reopen listing provides).
+        """
+        row = self.conn.execute(
+            "SELECT * FROM items WHERE auction_type_id = ? AND lot_id = ?",
+            (item.auction_type_id, item.lot_id),
+        ).fetchone()
+        if row is None:
+            cur = self.conn.execute(
+                _ITEM_INSERT_SQL,
+                (
+                    item.auction_type_id,
+                    item.lot_id,
+                    item.family,
+                    item.url,
+                    item.title,
+                    item.subtitle,
+                    item.description,
+                    item.currency or "AED",
+                    item.current_price,
+                    item.price_str,
+                    item.bids,
+                    item.min_increment,
+                    item.ends_at,
+                    item.end_raw,
+                    "ended",
+                    0,
+                    item.classification_id,
+                    item.year,
+                    None,
+                    None,
+                    None,
+                    None,
+                    item.area_sqft,
+                    item.emirate,
+                    item.location,
+                    item.plate_number,
+                    item.plate_code,
+                    item.plate_pattern,
+                    item.main_image_url,
+                    0,
+                    0,
+                    None,
+                    None,
+                    now_iso,
+                    now_iso,
+                    now_iso,
+                    "skipped",
+                    now_iso,
+                    0,
+                    "first seen in reopen listing",
+                    0,
+                    item.ends_at or now_iso,
+                    item.current_price,
+                    item.bids,
+                    "reopen_listing",
+                    now_iso,
+                    now_iso,
+                ),
+            )
+            item_id = int(cur.lastrowid)
+            self._insert_observation(
+                item_id, now_iso, "ended", item.current_price, item.bids, item.ends_at, "ended", "reopen_listing"
+            )
+        else:
+            item_id = int(row["id"])
+            if row["status"] != "active":
+                # The reopen listing carries the property's full description and
+                # location; fill gaps without touching the price history.
+                self.conn.execute(
+                    """
+                    UPDATE items SET
+                        description = COALESCE(description, ?),
+                        url = COALESCE(url, ?), title = COALESCE(title, ?),
+                        area_sqft = COALESCE(area_sqft, ?), emirate = COALESCE(emirate, ?),
+                        location = COALESCE(location, ?), main_image_url = COALESCE(main_image_url, ?),
+                        updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        item.description,
+                        item.url,
+                        item.title,
+                        item.area_sqft,
+                        item.emirate,
+                        item.location,
+                        item.main_image_url,
+                        now_iso,
+                        item_id,
+                    ),
+                )
+
+        episode = self.conn.execute(
+            "SELECT * FROM reopen_listings WHERE item_id = ? AND closed_at IS NULL ORDER BY id DESC LIMIT 1",
+            (item_id,),
+        ).fetchone()
+        values = (
+            item.current_price,
+            item.bids,
+            item.reopen_price,
+            item.reopen_price_str,
+            item.ends_at,
+            item.remove_at,
+        )
+        if episode is None:
+            self.conn.execute(
+                """
+                INSERT INTO reopen_listings(
+                    item_id, auction_type_id, lot_id, price, bids, reopen_price, reopen_price_str,
+                    ends_at, remove_at, first_seen_at, last_seen_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (item_id, item.auction_type_id, item.lot_id, *values, now_iso, now_iso),
+            )
+            return item_id, True
+
+        self.conn.execute(
+            """
+            UPDATE reopen_listings SET
+                price = ?, bids = ?, reopen_price = ?, reopen_price_str = ?,
+                ends_at = ?, remove_at = ?, last_seen_at = ?
+            WHERE id = ?
+            """,
+            (*values, now_iso, int(episode["id"])),
+        )
+        return item_id, False
+
+    def close_missing_reopen(self, seen_item_ids: set[int], now_iso: str) -> dict[str, int]:
+        """Close open reopen episodes that vanished or whose lot is active again."""
+        closed = {"reopened": 0, "expired": 0, "gone": 0}
+        rows = self.conn.execute("SELECT * FROM reopen_listings WHERE closed_at IS NULL").fetchall()
+        for row in rows:
+            item_id = int(row["item_id"])
+            item = self.conn.execute("SELECT status FROM items WHERE id = ?", (item_id,)).fetchone()
+            is_active = item is not None and item["status"] == "active"
+            if not is_active and item_id in seen_item_ids:
+                continue
+            if is_active:
+                reason = "reopened"
+            elif row["remove_at"] and row["remove_at"] <= now_iso:
+                reason = "expired"
+            else:
+                reason = "gone"
+            self.conn.execute(
+                "UPDATE reopen_listings SET closed_at = ?, close_reason = ? WHERE id = ?",
+                (now_iso, reason, int(row["id"])),
+            )
+            closed[reason] += 1
+        return closed
+
+    def reopen_counts(self) -> dict[str, int]:
+        row = self.conn.execute(
+            """
+            SELECT COUNT(*) AS episodes,
+                   COALESCE(SUM(CASE WHEN closed_at IS NULL THEN 1 ELSE 0 END), 0) AS open,
+                   COALESCE(SUM(CASE WHEN close_reason = 'reopened' THEN 1 ELSE 0 END), 0) AS reopened
+            FROM reopen_listings
+            """
+        ).fetchone()
+        return {"episodes": int(row["episodes"]), "open": int(row["open"]), "reopened": int(row["reopened"])}
 
     # ------------------------------------------------------------------
     # Detail enrichment
@@ -689,22 +933,32 @@ class Store:
         limit: int = 5000,
         *,
         retry_failed_after_days: int = 7,
+        skip_image_families: Iterable[str] = (),
     ) -> list[sqlite3.Row]:
         """Queue pending assets for active lots, plus old failures on a weekly cooldown (max 8 attempts).
 
         Only active lots are queued: media for a lot that already ended is kept for
         the retention window, but unfinished downloads for ended lots are dropped
-        so the per-run budget goes to live auctions.
+        so the per-run budget goes to live auctions. Gallery images of families in
+        ``skip_image_families`` are never queued; their documents still are.
         """
         cover_clause = "" if image_mode == "all" else " AND (a.kind = 'document' OR a.position = 0)"
         cutoff = to_utc_iso(utc_now() - timedelta(days=max(1, int(retry_failed_after_days))))
+        params: list[Any] = [cutoff]
+        skip_clause = ""
+        fams = sorted({str(f).strip().lower() for f in skip_image_families if str(f).strip()})
+        if fams:
+            marks = ",".join("?" for _ in fams)
+            skip_clause = f" AND NOT (a.kind = 'image' AND i.family IN ({marks}))"
+            params.extend(fams)
+        params.append(int(limit))
         sql = f"""
             SELECT a.*, i.status AS item_status, i.ends_at AS item_ends_at
             FROM assets a JOIN items i ON i.id = a.item_id
             WHERE i.status = 'active' AND (
                 (a.status = 'pending' AND a.attempts < 3)
                 OR (a.status = 'failed' AND a.attempts < 8 AND a.updated_at < ?)
-            ){cover_clause}
+            ){skip_clause}{cover_clause}
             ORDER BY
                 CASE a.kind WHEN 'document' THEN 0 ELSE 1 END,
                 a.position ASC,
@@ -714,7 +968,7 @@ class Store:
                 a.id ASC
             LIMIT ?
         """
-        return self.conn.execute(sql, (cutoff, int(limit))).fetchall()
+        return self.conn.execute(sql, params).fetchall()
 
     def mark_asset_failed(self, asset_id: int, error: str, now_iso: str) -> None:
         self.conn.execute(

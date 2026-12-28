@@ -24,6 +24,13 @@ from .health import (
 )
 from .store import Store
 from .sync import run_sync
+from .watch import (
+    DEFAULT_INTERVAL_SECONDS,
+    DEFAULT_LEAD_MINUTES,
+    DEFAULT_MAX_MINUTES,
+    load_watch_status,
+    run_watch,
+)
 
 
 def _env_int(name: str, default: int) -> int:
@@ -68,6 +75,8 @@ def _settings_from_args(args: argparse.Namespace, *, sync: bool = False) -> Sett
             overrides["image_mode"] = args.image_mode
         if getattr(args, "media_retention_days", None) is not None:
             overrides["media_retention_days"] = max(0, int(args.media_retention_days))
+        if getattr(args, "skip_image_families", None) is not None:
+            overrides["skip_image_families"] = args.skip_image_families
     base = Settings.from_env(data_dir=args.data_dir)
     return base.with_overrides(**overrides)
 
@@ -130,7 +139,45 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Download all gallery images or only each lot's cover image plus documents (default all, env EA_IMAGE_MODE)",
     )
+    sync.add_argument(
+        "--skip-image-families",
+        default=None,
+        help=(
+            "Comma-separated families whose gallery images are never downloaded, e.g. "
+            "'plates_online,plates_buy_now,plates_physical' (default) or add 'vehicles' to skip "
+            "car/machinery photos too; documents are always kept (env EA_SKIP_IMAGE_FAMILIES)"
+        ),
+    )
     sync.add_argument("--no-export", action="store_true", help="Do not regenerate CSV exports")
+
+    watch = sub.add_parser(
+        parents=[common],
+        name="watch",
+        help="Poll closing auctions around their end time to capture last-second bids and extensions",
+    )
+    watch.add_argument(
+        "--lead-minutes",
+        type=int,
+        default=DEFAULT_LEAD_MINUTES,
+        help=f"Poll types with active lots ending within this many minutes (default {DEFAULT_LEAD_MINUTES})",
+    )
+    watch.add_argument(
+        "--interval",
+        type=int,
+        default=DEFAULT_INTERVAL_SECONDS,
+        help=f"Seconds between listing polls (default {DEFAULT_INTERVAL_SECONDS})",
+    )
+    watch.add_argument(
+        "--max-minutes",
+        type=int,
+        default=DEFAULT_MAX_MINUTES,
+        help=f"Hard stop after this many minutes (default {DEFAULT_MAX_MINUTES})",
+    )
+    watch.add_argument(
+        "--status-file",
+        default=None,
+        help="Where to write watch status JSON (default <data-dir>/watch.json)",
+    )
 
     doctor = sub.add_parser("doctor", parents=[common], help="Check freshness, last run status, and counts")
     doctor.add_argument("--json", action="store_true", help="Print machine-readable JSON for automations")
@@ -182,6 +229,30 @@ def cmd_sync(args: argparse.Namespace) -> int:
         max_media_mb=args.max_media_mb,
         export=not args.no_export,
     )
+
+
+def cmd_watch(args: argparse.Namespace) -> int:
+    settings = _settings_from_args(args)
+    _configure_logging(args.verbose)
+    try:
+        result = run_watch(
+            settings,
+            lead_minutes=args.lead_minutes,
+            interval_seconds=args.interval,
+            max_minutes=args.max_minutes,
+            status_file=args.status_file,
+        )
+    except Exception as exc:
+        _configure_logging(True)
+        import logging
+
+        logging.getLogger("ea_tracker.watch").exception("closing watch crashed: %s", exc)
+        return 1
+    print(
+        "closing watch: watched={watched} polls={polls} observations={observations_added} "
+        "extended={extensions} ended={ended} removed={removed} stop={stop_reason}".format(**result.as_dict())
+    )
+    return 0
 
 
 def _failed_report(name: str, message: str) -> dict:
@@ -267,6 +338,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "sync":
         return cmd_sync(args)
+    if args.command == "watch":
+        return cmd_watch(args)
     if args.command == "doctor":
         return cmd_doctor(args)
     if args.command == "export":

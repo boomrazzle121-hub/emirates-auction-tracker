@@ -10,6 +10,7 @@ from typing import Any
 from .config import (
     APP_VERSION,
     CORE_FAMILIES,
+    DETAIL_SKIP_FAMILIES,
     PARSER_VERSION,
     SOURCE_SPECS,
     WEB_BASE,
@@ -18,14 +19,14 @@ from .config import (
 )
 from .exports import export_all
 from .health import build_health, write_health
-from .media import download_pending
+from .media import apply_image_policy, download_pending
 from .models import MediaStats
 from .net import HttpClient
 from .normalize import fallback_detail_url, utc_now, utc_now_iso
 from .objectstore import S3DeleteClient
 from .parsers import DetailParseError, parse_detail_html
 from .retention import prune_expired_media
-from .sources import FetchOutcome, pull_all_sources
+from .sources import FetchOutcome, fetch_previous_properties, pull_all_sources
 from .store import Store
 
 logger = logging.getLogger("ea_tracker.sync")
@@ -116,6 +117,9 @@ def run_sync(
         problem_sources: list[dict[str, Any]] = []
         new_items = 0
         obs_added = 0
+        extended_events = 0
+        reopened_events = 0
+        images_skipped_policy = 0
         now_iso = utc_now_iso()
 
         with store.conn:
@@ -194,8 +198,14 @@ def run_sync(
                     seen_ids.add(res.item_id)
                     new_items += int(res.is_new)
                     obs_added += int(res.changed)
+                    extended_events += int(res.extended)
+                    reopened_events += int(res.reopened)
 
             fin = store.finalize_missing(seen_ids, ok_types, now_iso)
+            # Plate lots are fully described by the listing API; mark their
+            # pending detail pages as skipped so they neither consume detail
+            # fetches nor queue generated plate images.
+            store.skip_details_for_families(DETAIL_SKIP_FAMILIES, now_iso)
 
         active_seen = len(seen_ids)
         obs_added += fin["ended"] + fin["removed"]
@@ -216,16 +226,79 @@ def run_sync(
             "observations_added": obs_added,
             "ended": fin["ended"],
             "removed": fin["removed"],
+            "extended": extended_events,
+            "reopened": reopened_events,
         }
         logger.info(
-            "listing snapshot: seen=%d prev_active=%d new=%d obs_added=%d ended=%d removed=%d",
+            "listing snapshot: seen=%d prev_active=%d new=%d obs_added=%d ended=%d removed=%d extended=%d reopened=%d",
             active_seen,
             prev_active,
             new_items,
             obs_added,
             fin["ended"],
             fin["removed"],
+            extended_events,
+            reopened_events,
         )
+
+        # ------------------------------------------------------------------
+        # 1b. Properties available for reopen (separate previous-auctions list)
+        # ------------------------------------------------------------------
+        # When a property auction ends it can be restarted by bidding at least
+        # the listed ReOpenPrice. Those lots are not in the active properties
+        # listing; they live under /previousauctions, backed by /api/Properties
+        # with IsPrevious=true. Track each reopen episode there; if the lot is
+        # reopened later it reappears in the active listing and is recorded as
+        # a `reopened` observation by upsert_listing above.
+        reopen_summary: dict[str, Any] = {"status": "not_checked"}
+        try:
+            prev_out = fetch_previous_properties(http)
+            if prev_out.status in ("ok", "inactive"):
+                prev_items = prev_out.items if prev_out.status == "ok" else []
+                prev_now = utc_now_iso()
+                new_episodes = 0
+                seen_reopen: set[int] = set()
+                with store.conn:
+                    for pitem in prev_items:
+                        iid, is_new_episode = store.upsert_reopen_listing(pitem, prev_now)
+                        seen_reopen.add(iid)
+                        new_episodes += int(is_new_episode)
+                    closed = store.close_missing_reopen(seen_reopen, prev_now)
+                    reopen_counts = store.reopen_counts()
+                reopen_summary = {
+                    "status": prev_out.status,
+                    "listed": len(prev_items),
+                    "new_episodes": new_episodes,
+                    "closed": closed,
+                    "episodes_total": reopen_counts["episodes"],
+                    "episodes_open": reopen_counts["open"],
+                    "reopened_total": reopen_counts["reopened"],
+                }
+                logger.info(
+                    "reopen listing: listed=%d new_episodes=%d closed=%s open_episodes=%d",
+                    len(prev_items),
+                    new_episodes,
+                    closed,
+                    reopen_counts["open"],
+                )
+            else:
+                msg = (
+                    "Property reopen listing failed: "
+                    f"{prev_out.error or prev_out.http_status}. Open reopen episodes were left unchanged."
+                )
+                warnings.append(msg)
+                reopen_summary = {
+                    "status": prev_out.status,
+                    "http_status": prev_out.http_status,
+                    "error": prev_out.error,
+                }
+                logger.warning(msg)
+        except Exception as exc:
+            msg = f"Property reopen listing crashed: {type(exc).__name__}: {exc}"
+            warnings.append(msg)
+            reopen_summary = {"status": "error", "error": msg}
+            logger.warning(msg)
+        summary["property_reopen"] = reopen_summary
 
         # ------------------------------------------------------------------
         # 2. Detail enrichment (new lots, retries, periodic refresh)
@@ -281,6 +354,7 @@ def run_sync(
                 continue
             try:
                 with store.conn:
+                    images_skipped_policy += apply_image_policy(parsed, settings.skip_image_families)
                     store.save_detail(parsed, url, now_detail)
                 details_ok += 1
             except Exception as exc:
@@ -367,6 +441,11 @@ def run_sync(
             summary["media"] = {
                 "enabled": True,
                 "image_mode": settings.image_mode,
+                "image_format": settings.image_format if settings.optimize_images else "original",
+                "image_quality": settings.image_quality if settings.optimize_images else None,
+                "image_max_edge": settings.image_max_edge if settings.optimize_images else None,
+                "skip_image_families": sorted(settings.skip_image_families),
+                "images_skipped_by_policy": images_skipped_policy,
                 "attempted": media_stats.attempted,
                 "downloaded": media_stats.downloaded,
                 "failed": media_stats.failed,

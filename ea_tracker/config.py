@@ -21,6 +21,38 @@ DEFAULT_MAX_RETRIES = 4
 DEFAULT_IMAGE_WIDTH = 1280
 DEFAULT_IMAGE_HEIGHT = 960
 DEFAULT_MEDIA_RETENTION_DAYS = 5
+DEFAULT_IMAGE_FORMAT = "avif"
+DEFAULT_IMAGE_QUALITY = 50
+DEFAULT_IMAGE_MAX_EDGE = 960
+
+# Number-plate lots are fully described by the listing API (number, code,
+# pattern, price, bids). Their detail pages add nothing useful, and plate
+# images are just a generated graphic of the text. Skip both to save storage.
+PLATE_FAMILIES = frozenset({"plates_online", "plates_buy_now", "plates_physical"})
+DETAIL_SKIP_FAMILIES = PLATE_FAMILIES
+DEFAULT_SKIP_IMAGE_FAMILIES = PLATE_FAMILIES
+KNOWN_FAMILIES = frozenset(
+    {
+        "vehicles",
+        "properties",
+        "surplus",
+        "plates_online",
+        "plates_buy_now",
+        "plates_physical",
+        "mobiles",
+        "asset",
+    }
+)
+
+
+def parse_family_list(raw: str | None, default: frozenset[str] = frozenset()) -> frozenset[str]:
+    """Parse a comma-separated family list; blank keeps default, 'none' clears it."""
+    if raw is None or not str(raw).strip():
+        return default
+    tokens = {part.strip().lower() for part in str(raw).split(",") if part.strip()}
+    if tokens <= {"none", "off", "-"}:
+        return frozenset()
+    return frozenset(tokens)
 
 
 def _env_int(env: Mapping[str, str], name: str, default: int) -> int:
@@ -63,12 +95,16 @@ class Settings:
     image_mode: str = "all"  # "all" or "cover"
     media_public_url: str = ""
     optimize_images: bool = True
-    image_format: str = "webp"  # "webp" or "avif" (needs Pillow)
-    image_max_edge: int = 960  # longest stored edge in pixels; 0 = keep dimensions
-    image_quality: int = 78  # 1-100; AVIF looks good around 50-60
+    image_format: str = DEFAULT_IMAGE_FORMAT  # "avif" (smallest) or "webp" (legacy fallback)
+    image_max_edge: int = DEFAULT_IMAGE_MAX_EDGE  # longest stored edge in pixels; 0 = keep dimensions
+    image_quality: int = DEFAULT_IMAGE_QUALITY  # 1-100; AVIF 50 is roughly WebP 78 in looks, ~40% smaller
     # Days to keep stored media after a lot ends/removes (0 = keep forever).
     # Only applied when object storage is configured; text history is always kept.
     media_retention_days: int = DEFAULT_MEDIA_RETENTION_DAYS
+    # Families whose gallery images are not downloaded (documents are kept).
+    # Default skips plate families only; add "vehicles" for a tight-storage mode
+    # that also skips cars & machinery photos.
+    skip_image_families: frozenset[str] = DEFAULT_SKIP_IMAGE_FAMILIES
 
     @property
     def db_path(self) -> Path:
@@ -102,9 +138,14 @@ class Settings:
         image_mode = (env.get("EA_IMAGE_MODE", "all") or "all").strip().lower()
         if image_mode not in ("all", "cover"):
             image_mode = "all"
-        image_format = (env.get("EA_IMAGE_FORMAT", "webp") or "webp").strip().lower()
+        image_format = (env.get("EA_IMAGE_FORMAT", DEFAULT_IMAGE_FORMAT) or DEFAULT_IMAGE_FORMAT).strip().lower()
         if image_format not in ("webp", "avif"):
-            image_format = "webp"
+            image_format = DEFAULT_IMAGE_FORMAT
+        raw_quality = env.get("EA_IMAGE_QUALITY")
+        image_quality = DEFAULT_IMAGE_QUALITY if image_format == "avif" else 78
+        if raw_quality is not None and str(raw_quality).strip() != "":
+            image_quality = _env_int(env, "EA_IMAGE_QUALITY", image_quality)
+        skip_images = parse_family_list(env.get("EA_SKIP_IMAGE_FAMILIES"), DEFAULT_SKIP_IMAGE_FAMILIES)
         return cls(
             data_dir=Path(raw_dir),
             contact=(env.get("EA_CONTACT", "") or "").strip(),
@@ -118,11 +159,12 @@ class Settings:
             media_public_url=(env.get("EA_MEDIA_PUBLIC_URL", "") or "").rstrip("/"),
             optimize_images=_env_bool(env, "EA_OPTIMIZE_IMAGES", True),
             image_format=image_format,
-            image_max_edge=max(0, _env_int(env, "EA_IMAGE_MAX_EDGE", 960)),
-            image_quality=min(100, max(1, _env_int(env, "EA_IMAGE_QUALITY", 78))),
+            image_max_edge=max(0, _env_int(env, "EA_IMAGE_MAX_EDGE", DEFAULT_IMAGE_MAX_EDGE)),
+            image_quality=min(100, max(1, image_quality)),
             media_retention_days=max(
                 0, _env_int(env, "EA_MEDIA_RETENTION_DAYS", DEFAULT_MEDIA_RETENTION_DAYS)
             ),
+            skip_image_families=skip_images,
         )
 
     def with_overrides(self, **kwargs) -> "Settings":
@@ -142,10 +184,21 @@ class Settings:
             "image_max_edge": self.image_max_edge,
             "image_quality": self.image_quality,
             "media_retention_days": self.media_retention_days,
+            "skip_image_families": self.skip_image_families,
         }
         for key, value in kwargs.items():
-            if value is not None:
-                data[key] = Path(value) if key == "data_dir" else value
+            if value is None:
+                continue
+            if key == "data_dir":
+                data[key] = Path(value)
+            elif key == "skip_image_families":
+                data[key] = (
+                    parse_family_list(value, DEFAULT_SKIP_IMAGE_FAMILIES)
+                    if isinstance(value, str)
+                    else frozenset(str(v).strip().lower() for v in value if str(v).strip())
+                )
+            else:
+                data[key] = value
         return Settings(**data)
 
 
@@ -290,6 +343,17 @@ SOURCE_SPECS: tuple[SourceSpec, ...] = tuple(
 )
 
 SOURCE_BY_TYPE: dict[int, SourceSpec] = {s.auction_type_id: s for s in SOURCE_SPECS}
+
+# Properties whose auction ended can be reopened by bidding at least the
+# advertised ReOpenPrice. They live in a separate "previous auctions" listing
+# (/api/Properties with IsPrevious=true), not in the active properties list.
+PREVIOUS_PROPERTIES_SPEC = SourceSpec(
+    family="properties",
+    auction_type_id=9,
+    label="Properties - available for reopen",
+    endpoint="/api/Properties",
+    payload_kind="properties_previous",
+)
 
 
 def family_for_type(type_id: int, default: str = "other") -> str:

@@ -1,0 +1,161 @@
+name: Watch auction closings
+
+# Last-second bids can extend a lot by minutes, and most lots in a type share
+# one nominal closing time (properties 13:00 UTC / 5 PM Dubai, vehicles and
+# general items 14:00 UTC / 6 PM Dubai, online plates 16:30 UTC / 8:30 PM Dubai).
+# These lightweight runs poll only the types that have lots ending soon, record
+# the final bids and extensions, and upload the updated database. Days without
+# closings at these times exit in seconds without changing anything.
+on:
+  schedule:
+    - cron: "45 12 * * *"  # properties closing at 13:00 UTC
+    - cron: "45 13 * * *"  # vehicles & general items closing at 14:00 UTC
+    - cron: "15 16 * * *"  # online plates closing at 16:30 UTC
+  workflow_dispatch:
+    inputs:
+      lead_minutes:
+        description: "Watch lots ending within this many minutes"
+        type: string
+        default: "30"
+      interval:
+        description: "Seconds between listing polls"
+        type: string
+        default: "30"
+      max_minutes:
+        description: "Hard stop after this many minutes"
+        type: string
+        default: "45"
+
+permissions:
+  contents: read
+
+# Shared with sync.yml so a closing watch and a full sync never overwrite each
+# other's database state.
+concurrency:
+  group: ea-tracker-sync
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUNBUFFERED: "1"
+      EA_CONTACT: ${{ vars.EA_CONTACT }}
+      EA_REQUEST_DELAY: ${{ vars.EA_REQUEST_DELAY }}
+      S3_BUCKET: ${{ secrets.S3_BUCKET }}
+      S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+      S3_REGION: ${{ secrets.S3_REGION }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ secrets.S3_REGION || 'auto' }}
+      AWS_REGION: ${{ secrets.S3_REGION || 'auto' }}
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Restore database from object storage
+        id: restore
+        shell: bash
+        run: |
+          if [ -z "$S3_BUCKET" ] || [ -z "$S3_ENDPOINT" ]; then
+            echo "Object storage is not configured; closing watch only works with shared state in the bucket."
+            echo "has_state=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mkdir -p data
+          set +e
+          aws s3api head-object \
+            --bucket "$S3_BUCKET" \
+            --key state/ea.sqlite \
+            --endpoint-url "$S3_ENDPOINT" > /tmp/ea-head.out 2>&1
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
+            echo "Restoring state/ea.sqlite from object storage."
+            aws s3 cp "s3://$S3_BUCKET/state/ea.sqlite" data/ea.sqlite \
+              --endpoint-url "$S3_ENDPOINT" --only-show-errors
+            rm -f data/ea.sqlite-wal data/ea.sqlite-shm
+            echo "has_state=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "No state/ea.sqlite in object storage yet; nothing to watch."
+            echo "has_state=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run closing watch
+        id: watch
+        if: steps.restore.outputs.has_state == '1'
+        shell: bash
+        env:
+          LEAD_MINUTES: ${{ github.event.inputs.lead_minutes || '30' }}
+          INTERVAL: ${{ github.event.inputs.interval || '30' }}
+          MAX_MINUTES: ${{ github.event.inputs.max_minutes || '45' }}
+        run: |
+          set +e
+          python -m ea_tracker watch \
+            --data-dir data \
+            --lead-minutes "$LEAD_MINUTES" \
+            --interval "$INTERVAL" \
+            --max-minutes "$MAX_MINUTES"
+          code=$?
+          set -e
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Upload database if anything changed
+        if: steps.restore.outputs.has_state == '1' && steps.watch.outputs.exit_code == '0'
+        shell: bash
+        run: |
+          changed=0
+          if [ -f data/watch.json ]; then
+            changed=$(python3 -c "import json; print('1' if json.load(open('data/watch.json')).get('changed') else '0')")
+          fi
+          if [ "$changed" != "1" ]; then
+            echo "Closing watch found nothing ending soon; database not uploaded."
+            exit 0
+          fi
+          aws s3 cp data/ea.sqlite "s3://$S3_BUCKET/state/ea.sqlite" \
+            --endpoint-url "$S3_ENDPOINT" --only-show-errors
+          # Keep one current state database version in the versioned bucket.
+          python3 - <<'PY' || echo "::warning::Could not prune old state/ea.sqlite versions after watch upload."
+          from ea_tracker.objectstore import S3DeleteClient
+          client = S3DeleteClient.from_env()
+          removed = client.prune_noncurrent("state/ea.sqlite") if client is not None else 0
+          print(f"state/ea.sqlite noncurrent versions deleted after watch upload: {removed}")
+          PY
+
+      - name: Add closing watch summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### Closing watch"
+            if [ -f data/watch.json ]; then
+              python3 - <<'PY'
+          import json
+          d = json.load(open("data/watch.json"))
+          print(f"- watched: {d.get('watched')} (types {d.get('watched_types')})")
+          print(f"- polls: {d.get('polls')} | price/bid updates: {d.get('observations_added')} | end-time extensions: {d.get('extensions')}")
+          print(f"- ended: {d.get('ended')} | removed: {d.get('removed')} | stop: {d.get('stop_reason')}")
+          for err in (d.get("errors") or [])[:5]:
+              print(f"- warning: {err}")
+          PY
+            else
+              echo "No watch status file was written (shared state missing or watch did not run)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Propagate watch failure
+        if: steps.watch.outputs.exit_code != '' && steps.watch.outputs.exit_code != '0'
+        shell: bash
+        run: |
+          echo "Closing watch exited with code ${{ steps.watch.outputs.exit_code }}." >&2
+          exit 1

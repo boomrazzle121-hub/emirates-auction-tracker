@@ -1,8 +1,15 @@
-"""Optional image optimization (WebP/AVIF) with a graceful fallback when Pillow is absent.
+"""Optional image optimization (AVIF, with WebP fallback) when Pillow is present.
 
 The tracker ships with no required third-party packages, so this module only
-uses Pillow when it can be imported. Local runs without Pillow and the CI
-workflow when the optimizer is disabled both keep the validated original bytes.
+uses Pillow when it can be imported. Local runs without Pillow, test images
+that do not shrink, and the CI workflow when the optimizer is disabled all keep
+the validated original bytes.
+
+AVIF at quality 50 is the default: on live Emirates Auction galleries it is
+about 40-45% smaller than WebP at quality 78 (roughly 31-39 KB vs 55-64 KB at
+960 px) at visually comparable quality. If Pillow was built without an AVIF
+encoder, the same image is saved as WebP instead, so compression never
+silently degrades to storing raw CDN JPEGs.
 """
 
 from __future__ import annotations
@@ -18,6 +25,7 @@ _FORMAT_INFO = {
     "webp": ("WEBP", "image/webp", "webp"),
     "avif": ("AVIF", "image/avif", "avif"),
 }
+_WEBP_FALLBACK_QUALITY = 70
 
 _no_pillow_logged = False
 
@@ -44,27 +52,41 @@ def _warn_no_pillow() -> None:
         _no_pillow_logged = True
         logger.info(
             "Pillow is not installed; images will be stored as downloaded "
-            "(pip install pillow enables WebP/AVIF optimization)"
+            "(pip install pillow enables AVIF/WebP optimization)"
         )
+
+
+def _save_image(im, pil_format: str, quality: int) -> bytes:
+    """Encode one in-memory image; separated so tests can simulate missing encoders."""
+    out = io.BytesIO()
+    if pil_format == "WEBP":
+        im.save(out, "WEBP", quality=quality, method=6)
+    elif pil_format == "AVIF":
+        im.save(out, "AVIF", quality=quality)
+    else:
+        raise ValueError(f"unsupported format: {pil_format}")
+    return out.getvalue()
 
 
 def optimize_image(
     body: bytes,
     content_type: str,
     *,
-    fmt: str = "webp",
+    fmt: str = "avif",
     max_edge: int = 960,
-    quality: int = 78,
+    quality: int = 50,
 ) -> OptimizedImage | None:
-    """Return a smaller WebP/AVIF rendition, or None to keep the original bytes.
+    """Return a smaller AVIF/WebP rendition, or None to keep the original bytes.
 
     Never raises: missing Pillow, vector/animated formats, or decode errors
-    return None so callers keep the already-validated original asset.
+    return None so callers keep the already-validated original asset. When AVIF
+    encoding is unavailable (older Pillow or a build without libavif), WebP is
+    used as a fallback before giving up.
     """
     ctype = (content_type or "").split(";")[0].strip().lower()
     if ctype not in _OPTIMIZABLE_TYPES:
         return None
-    info = _FORMAT_INFO.get((fmt or "webp").strip().lower())
+    info = _FORMAT_INFO.get((fmt or "avif").strip().lower())
     if info is None:
         return None
     pil = _load_pil()
@@ -84,16 +106,18 @@ def optimize_image(
                 scale = max_edge / float(max(im.size))
                 size = (max(1, round(im.width * scale)), max(1, round(im.height * scale)))
                 im = im.resize(size, Image.Resampling.LANCZOS)
-            out = io.BytesIO()
             pil_format, out_type, out_ext = info
-            if pil_format == "WEBP":
-                im.save(out, "WEBP", quality=quality, method=6)
-            else:
-                im.save(out, "AVIF", quality=quality)
+            try:
+                data = _save_image(im, pil_format, quality)
+            except Exception as exc:
+                if pil_format != "AVIF":
+                    raise
+                logger.debug("AVIF encoding unavailable (%s); falling back to WebP", type(exc).__name__)
+                pil_format, out_type, out_ext = _FORMAT_INFO["webp"]
+                data = _save_image(im, pil_format, _WEBP_FALLBACK_QUALITY)
     except Exception as exc:
         logger.debug("image optimization skipped (%s): %s", type(exc).__name__, exc)
         return None
-    data = out.getvalue()
     if not data or len(data) >= len(body):
         return None
     return OptimizedImage(body=data, content_type=out_type, ext=out_ext)

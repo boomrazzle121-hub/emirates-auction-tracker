@@ -110,6 +110,27 @@ ASSET_COLUMNS = [
 ]
 
 
+REOPEN_COLUMNS = [
+    "episode_id",
+    "item_id",
+    "auction_type_id",
+    "lot_id",
+    "title",
+    "item_status",
+    "price",
+    "bids",
+    "reopen_price",
+    "reopen_price_str",
+    "ends_at",
+    "remove_at",
+    "first_seen_at",
+    "last_seen_at",
+    "closed_at",
+    "close_reason",
+    "url",
+]
+
+
 def _write_csv(path: Path, columns: list[str], rows: Iterable[Any]) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
@@ -151,6 +172,16 @@ def export_all(store: Store, settings: Settings) -> dict[str, Any]:
         ORDER BY a.item_id, a.kind, a.position, a.id
         """
     ).fetchall()
+    reopen_rows = store.conn.execute(
+        """
+        SELECT r.id AS episode_id, r.item_id, r.auction_type_id, r.lot_id, i.title,
+               i.status AS item_status, r.price, r.bids, r.reopen_price, r.reopen_price_str,
+               r.ends_at, r.remove_at, r.first_seen_at, r.last_seen_at, r.closed_at,
+               r.close_reason, i.url
+        FROM reopen_listings r JOIN items i ON i.id = r.item_id
+        ORDER BY r.id
+        """
+    ).fetchall()
     public_base = settings.media_public_url.rstrip("/")
     asset_rows = []
     for row in asset_rows_raw:
@@ -163,5 +194,6 @@ def export_all(store: Store, settings: Settings) -> dict[str, Any]:
         "active_items": _write_csv(out_dir / "active_items.csv", ITEMS_COLUMNS, active_rows),
         "price_history": _write_csv(out_dir / "price_history.csv", HISTORY_COLUMNS, hist_rows),
         "assets": _write_csv(out_dir / "assets.csv", ASSET_COLUMNS, asset_rows),
+        "reopen_properties": _write_csv(out_dir / "reopen_properties.csv", REOPEN_COLUMNS, reopen_rows),
     }
     return counts

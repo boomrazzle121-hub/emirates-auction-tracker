@@ -218,12 +218,16 @@ class ObjectStoreTests(unittest.TestCase):
             S3DeleteClient, "delete_version"
         ) as delete_version:
             result = self.client().prune_backup_versions(p, keep=2)
-        self.assertEqual(result["purged_keys"], [p + "ea-2026-12-01.sqlite.gz", p + "ea-2026-12-08.sqlite.gz"])
+        self.assertEqual(
+            result["purged_keys"],
+            [p + "ea-2026-11-01.sqlite", p + "ea-2026-12-01.sqlite.gz", p + "ea-2026-12-08.sqlite.gz"],
+        )
         self.assertEqual(result["kept_keys"], [p + "ea-2026-12-15.sqlite.gz", p + "ea-2026-12-22.sqlite.gz"])
-        self.assertEqual(result["versions_deleted"], 4)
+        self.assertEqual(result["versions_deleted"], 5)
         self.assertEqual(
             delete_version.call_args_list,
             [
+                call(p + "ea-2026-11-01.sqlite", "legacy"),
                 call(p + "ea-2026-12-01.sqlite.gz", "d1v2"),
                 call(p + "ea-2026-12-01.sqlite.gz", "d1v1"),
                 call(p + "ea-2026-12-08.sqlite.gz", "d2v1"),

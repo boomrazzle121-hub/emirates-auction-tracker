@@ -7,10 +7,11 @@ import logging
 import os
 import re
 from pathlib import Path
+from typing import Iterable
 
-from .config import WEB_BASE, Settings
+from .config import WEB_BASE, Settings, family_for_type
 from .images import optimize_image
-from .models import MediaStats
+from .models import MediaStats, ParsedDetail
 from .net import HttpClient
 from .normalize import utc_now_iso
 from .store import Store
@@ -111,6 +112,24 @@ def _ext_from_url(url: str) -> str | None:
     return m.group(1).lower() if m else None
 
 
+def apply_image_policy(detail: ParsedDetail, skip_families: Iterable[str]) -> int:
+    """Drop gallery images of skipped families in place; documents are always kept.
+
+    Plate lots carry their full data as text (number, code, pattern, price), so
+    their generated plate graphic is not worth storing. The same switch can skip
+    vehicle/machinery photos if storage ever gets tight. Returns images dropped.
+    """
+    fams = {str(f).strip().lower() for f in skip_families if str(f).strip()}
+    if not fams:
+        return 0
+    family = family_for_type(detail.auction_type_id)
+    if family in fams and detail.images:
+        dropped = len(detail.images)
+        detail.images = []
+        return dropped
+    return 0
+
+
 def download_pending(
     store: Store,
     http: HttpClient,
@@ -126,7 +145,9 @@ def download_pending(
     max_files = max(0, int(max_files))
     max_bytes = max(0, int(max_mb)) * 1024 * 1024
     fetch_limit = 100000 if max_files == 0 else max(1000, max_files * 6 + 50)
-    rows = store.pending_assets_for_download(mode, limit=fetch_limit)
+    rows = store.pending_assets_for_download(
+        mode, limit=fetch_limit, skip_image_families=settings.skip_image_families
+    )
     stats = MediaStats()
     if not rows:
         logger.info("media: nothing pending")

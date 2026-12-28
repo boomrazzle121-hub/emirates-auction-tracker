@@ -58,10 +58,36 @@ class SettingsEnvTests(unittest.TestCase):
             data_dir="data",
             env={"EA_IMAGE_FORMAT": "bmp", "EA_IMAGE_MAX_EDGE": "-5", "EA_IMAGE_QUALITY": "500"},
         )
-        self.assertEqual(s.image_format, "webp")
+        self.assertEqual(s.image_format, "avif")
         self.assertEqual(s.image_max_edge, 0)
         self.assertEqual(s.image_quality, 100)
         self.assertTrue(s.optimize_images)
+
+    def test_defaults_are_avif_50_and_skip_only_plates(self):
+        s = Settings.from_env(data_dir="data", env={})
+        self.assertEqual(s.image_format, "avif")
+        self.assertEqual(s.image_quality, 50)
+        self.assertEqual(s.image_max_edge, 960)
+        self.assertEqual(
+            s.skip_image_families,
+            frozenset({"plates_online", "plates_buy_now", "plates_physical"}),
+        )
+        # WebP fallback format gets its own sensible quality default.
+        w = Settings.from_env(data_dir="data", env={"EA_IMAGE_FORMAT": "webp"})
+        self.assertEqual(w.image_format, "webp")
+        self.assertEqual(w.image_quality, 78)
+
+    def test_skip_image_families_env_and_overrides(self):
+        s = Settings.from_env(
+            data_dir="data",
+            env={"EA_SKIP_IMAGE_FAMILIES": "plates_online, plates_buy_now, vehicles"},
+        )
+        self.assertIn("vehicles", s.skip_image_families)
+        self.assertIn("plates_buy_now", s.skip_image_families)
+        cleared = Settings.from_env(data_dir="data", env={"EA_SKIP_IMAGE_FAMILIES": "none"})
+        self.assertEqual(cleared.skip_image_families, frozenset())
+        overridden = s.with_overrides(skip_image_families="vehicles,plates_online")
+        self.assertEqual(overridden.skip_image_families, frozenset({"vehicles", "plates_online"}))
 
 
 class OptimizeImageTests(unittest.TestCase):
@@ -102,6 +128,39 @@ class OptimizeImageTests(unittest.TestCase):
         with Image.open(io.BytesIO(out.body)) as im:
             self.assertEqual(im.format, "AVIF")
             self.assertEqual(im.size, (960, 720))
+
+    @unittest.skipUnless(HAS_PIL, "Pillow is not installed")
+    def test_avif_encoder_failure_falls_back_to_webp(self):
+        source = jpeg_bytes()
+        from ea_tracker import images as images_mod
+
+        def fake_save(im, pil_format, quality):
+            if pil_format == "AVIF":
+                raise OSError("encoder missing")
+            buf = io.BytesIO()
+            im.save(buf, "WEBP", quality=quality, method=6)
+            return buf.getvalue()
+
+        with mock.patch("ea_tracker.images._save_image", side_effect=fake_save):
+            out = optimize_image(source, "image/jpeg", fmt="avif", max_edge=960, quality=50)
+        self.assertIsNotNone(out)
+        self.assertEqual(out.content_type, "image/webp")
+        self.assertEqual(out.ext, "webp")
+        self.assertLess(len(out.body), len(source))
+        with Image.open(io.BytesIO(out.body)) as im:
+            self.assertEqual(im.format, "WEBP")
+
+    @unittest.skipUnless(HAS_PIL, "Pillow is not installed")
+    def test_default_format_is_avif(self):
+        source = jpeg_bytes()
+        out = optimize_image(source, "image/jpeg")
+        self.assertIsNotNone(out)
+        if out.ext == "avif":
+            with Image.open(io.BytesIO(out.body)) as im:
+                self.assertEqual(im.format, "AVIF")
+        else:
+            # Pillow build without AVIF falls back to WebP automatically.
+            self.assertEqual(out.ext, "webp")
 
     @unittest.skipUnless(HAS_PIL, "Pillow is not installed")
     def test_png_with_alpha_keeps_transparency_in_webp(self):

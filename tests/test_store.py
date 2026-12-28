@@ -206,6 +206,219 @@ class StoreTests(unittest.TestCase):
         self.assertIsNone(row["final_price"])
         self.assertIsNone(row["ended_at"])
         self.assertEqual(self.obs(), 3)  # initial, ended, relisted
+        events = [r["event"] for r in self.store.conn.execute("SELECT event FROM observations ORDER BY id")]
+        self.assertEqual(events, ["listing", "ended", "reopened"])
+
+    def test_last_second_extension_records_extended_event(self):
+        r1 = self.store.upsert_listing(
+            listing(price=50000, bids=10, ends_at="2026-12-29T14:00:00Z"), "2026-12-29T13:55:00Z"
+        )
+        self.assertEqual(r1.event, "listing")
+        # Same price and bid count, only the end time moved later: an extension.
+        r2 = self.store.upsert_listing(
+            listing(price=50000, bids=10, ends_at="2026-12-29T14:03:00Z"), "2026-12-29T14:00:10Z"
+        )
+        self.assertTrue(r2.changed)
+        self.assertTrue(r2.extended)
+        self.assertEqual(r2.event, "extended")
+        # A later bid after the extension is a normal listing change.
+        r3 = self.store.upsert_listing(
+            listing(price=51000, bids=11, ends_at="2026-12-29T14:06:00Z"), "2026-12-29T14:03:20Z"
+        )
+        self.assertTrue(r3.extended)
+        self.assertEqual(r3.event, "extended")
+        r4 = self.store.upsert_listing(
+            listing(price=52000, bids=12, ends_at="2026-12-29T14:06:00Z"), "2026-12-29T14:04:00Z"
+        )
+        self.assertFalse(r4.extended)
+        self.assertEqual(r4.event, "listing")
+        events = [r["event"] for r in self.store.conn.execute("SELECT event FROM observations ORDER BY id")]
+        self.assertEqual(events, ["listing", "extended", "extended", "listing"])
+        last = self.store.conn.execute("SELECT * FROM observations ORDER BY id DESC LIMIT 1").fetchone()
+        self.assertEqual(last["end_at"], "2026-12-29T14:06:00Z")
+
+    def test_plate_details_and_images_skipped_by_policy(self):
+        from ea_tracker.config import DETAIL_SKIP_FAMILIES
+        from ea_tracker.media import apply_image_policy
+        from ea_tracker.sources import normalize_listing_item
+        from ea_tracker.config import SOURCE_BY_TYPE
+
+        plate = normalize_listing_item(
+            {
+                "Id": 273525,
+                "PlateNumber": 69909,
+                "PlateCode": "H",
+                "CurrentPriceStr": "7,400",
+                "cdnSuffixShortPlate": "fujns",
+                "SharingLink": "https://www.emiratesauction.com/auctions/plates/buy-now/273525/14",
+            },
+            SOURCE_BY_TYPE[14],
+        )
+        res = self.store.upsert_listing(plate, "2026-12-29T00:00:00Z")
+        row = self.store.conn.execute("SELECT * FROM items WHERE id = ?", (res.item_id,)).fetchone()
+        self.assertEqual(row["detail_status"], "skipped")
+        self.assertEqual(row["is_buy_now"], 1)
+        self.assertEqual(row["current_price"], 7400)
+        self.assertEqual(row["plate_number"], "69909")
+        self.assertEqual(row["plate_code"], "H")
+        # Plate rows never show up as detail enrichment candidates.
+        now = datetime(2026, 12, 29, 1, 0, tzinfo=timezone.utc)
+        self.assertEqual(self.store.enrich_candidates(now, 30, 10), [])
+        # A pending plate row from before the policy is retired with its queue rows.
+        self.store.conn.execute(
+            "UPDATE items SET detail_status = 'pending' WHERE id = ?", (res.item_id,)
+        )
+        self.store.conn.execute(
+            """
+            INSERT INTO assets(item_id, kind, position, source_url, download_url, status, created_at, updated_at)
+            VALUES (?, 'image', 0, 'https://cdn/plate.png', 'https://cdn/plate.png', 'pending', ?, ?)
+            """,
+            (res.item_id, "2026-12-29T00:00:00Z", "2026-12-29T00:00:00Z"),
+        )
+        self.assertEqual(self.store.skip_details_for_families(DETAIL_SKIP_FAMILIES, "2026-12-29T01:00:00Z"), 1)
+        row = self.store.conn.execute("SELECT * FROM items WHERE id = ?", (res.item_id,)).fetchone()
+        self.assertEqual(row["detail_status"], "skipped")
+        self.assertEqual(self.store.conn.execute("SELECT COUNT(*) FROM assets").fetchone()[0], 0)
+
+        # Even if a plate image asset were still queued, the queue filter skips it.
+        d = detail(type_id=4, images=1, docs=0)  # vehicles by type 4
+        plate_detail = detail(type_id=9, images=2, docs=1)
+        self.assertEqual(apply_image_policy(plate_detail, {"properties"}), 2)
+        self.assertEqual(plate_detail.images, [])
+        self.assertEqual(len(plate_detail.documents), 1)
+        self.assertEqual(apply_image_policy(d, {"properties"}), 0)
+
+    def test_queue_skips_images_of_selected_families_but_keeps_documents(self):
+        # Vehicle with an image + document, property with an image + document.
+        self.store.save_detail(detail(type_id=4, lot="v1", images=1, docs=1), "https://x/v1", "2026-12-29T00:00:00Z")
+        self.store.save_detail(detail(type_id=9, lot="p1", images=1, docs=1), "https://x/p1", "2026-12-29T00:00:00Z")
+        rows = self.store.pending_assets_for_download("all", skip_image_families={"vehicles"})
+        picked = sorted((r["kind"], r["filename"]) for r in rows)
+        self.assertEqual(
+            picked,
+            [("document", "doc0.pdf"), ("document", "doc0.pdf"), ("image", "img0.jpg")],
+        )
+        kinds_for_vehicle = [
+            r["kind"]
+            for r in self.store.pending_assets_for_download("all", skip_image_families={"vehicles", "properties"})
+        ]
+        self.assertEqual(kinds_for_vehicle, ["document", "document"])
+
+    def test_reopen_listing_episodes_lifecycle(self):
+        # 1. Existing ended property re-listed in the reopen section.
+        active = self.store.upsert_listing(
+            listing(type_id=9, lot="23260", family="properties", price=55000000, bids=17, ends_at="2026-12-09T13:12:41Z"),
+            "2026-12-09T12:00:00Z",
+        )
+        self.store.finalize_missing(set(), {9}, "2026-12-09T14:00:00Z")
+        reopen_item = ListingItem(
+            auction_type_id=9,
+            lot_id="23260",
+            family="properties",
+            url="https://www.emiratesauction.com/auctions/properties/23260/9",
+            title="Residential / Commercial BLDG",
+            current_price=55000000,
+            bids=17,
+            ends_at="2026-12-09T13:12:41Z",
+            description="Full property description",
+            reopen_price=62330000,
+            reopen_price_str="62,330,000",
+            remove_at="2027-01-02T06:23:23Z",
+        )
+        item_id, is_new = self.store.upsert_reopen_listing(reopen_item, "2026-12-10T00:00:00Z")
+        self.assertEqual(item_id, active.item_id)
+        self.assertTrue(is_new)
+        closed = self.store.close_missing_reopen({item_id}, "2026-12-10T02:00:00Z")
+        self.assertEqual(closed, {"reopened": 0, "expired": 0, "gone": 0})
+        # Still listed: episode stays open, values refresh.
+        reopen_item.reopen_price = 63000000
+        reopen_item.reopen_price_str = "63,000,000"
+        _, is_new = self.store.upsert_reopen_listing(reopen_item, "2026-12-10T04:00:00Z")
+        self.assertFalse(is_new)
+        counts = self.store.reopen_counts()
+        self.assertEqual(counts["open"], 1)
+        self.assertEqual(counts["episodes"], 1)
+        ep = self.store.conn.execute("SELECT * FROM reopen_listings").fetchone()
+        self.assertEqual(ep["reopen_price"], 63000000)
+        self.assertEqual(ep["last_seen_at"], "2026-12-10T04:00:00Z")
+        self.assertIsNone(ep["closed_at"])
+        row = self.store.conn.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone()
+        self.assertEqual(row["description"], "Full property description")
+
+        # 2. Lot is reopened: back in the active listing and gone from reopen list.
+        self.store.upsert_listing(
+            listing(type_id=9, lot="23260", family="properties", price=63000000, bids=1, ends_at="2027-01-20T13:00:00Z"),
+            "2026-12-11T00:00:00Z",
+        )
+        closed = self.store.close_missing_reopen(set(), "2026-12-11T00:00:00Z")
+        self.assertEqual(closed, {"reopened": 1, "expired": 0, "gone": 0})
+        ep = self.store.conn.execute("SELECT * FROM reopen_listings").fetchone()
+        self.assertEqual(ep["close_reason"], "reopened")
+        self.assertEqual(ep["closed_at"], "2026-12-11T00:00:00Z")
+        self.assertEqual(self.store.reopen_counts()["reopened"], 1)
+        events = [r["event"] for r in self.store.conn.execute("SELECT event FROM observations ORDER BY id")]
+        self.assertEqual(events, ["listing", "ended", "reopened"])
+
+        # 3. A property first discovered in the reopen list gets its own ended row.
+        other = ListingItem(
+            auction_type_id=9,
+            lot_id="99999",
+            family="properties",
+            url="https://www.emiratesauction.com/auctions/properties/99999/9",
+            title="Villa",
+            current_price=1000000,
+            bids=3,
+            ends_at="2026-12-15T13:00:00Z",
+            description="Villa description",
+            reopen_price=1100000,
+            reopen_price_str="1,100,000",
+            remove_at="2027-01-01T00:00:00Z",
+        )
+        new_id, is_new = self.store.upsert_reopen_listing(other, "2026-12-16T00:00:00Z")
+        self.assertTrue(is_new)
+        row = self.store.conn.execute("SELECT * FROM items WHERE id = ?", (new_id,)).fetchone()
+        self.assertEqual(row["status"], "ended")
+        self.assertEqual(row["final_price"], 1000000)
+        self.assertEqual(row["final_bids"], 3)
+        self.assertEqual(row["final_price_confidence"], "reopen_listing")
+        self.assertEqual(row["description"], "Villa description")
+        self.assertEqual(row["detail_status"], "skipped")
+        # Vanishes from the reopen list after its DateToRemove -> expired episode.
+        closed = self.store.close_missing_reopen(set(), "2027-01-02T00:00:00Z")
+        self.assertEqual(closed, {"reopened": 0, "expired": 1, "gone": 0})
+        counts = self.store.reopen_counts()
+        self.assertEqual(counts, {"episodes": 2, "open": 0, "reopened": 1})
+
+    def test_exports_include_reopen_properties_csv(self):
+        import csv
+        from ea_tracker.config import Settings
+        from ea_tracker.exports import export_all
+
+        item = ListingItem(
+            auction_type_id=9,
+            lot_id="23260",
+            family="properties",
+            url="https://www.emiratesauction.com/auctions/properties/23260/9",
+            title="Building",
+            current_price=55000000,
+            bids=17,
+            ends_at="2026-12-09T13:12:41Z",
+            reopen_price=62330000,
+            reopen_price_str="62,330,000",
+            remove_at="2027-01-02T06:23:23Z",
+        )
+        self.store.upsert_reopen_listing(item, "2026-12-10T00:00:00Z")
+        self.store.conn.commit()
+        settings = Settings(data_dir=Path(self.tmp.name))
+        counts = export_all(self.store, settings)
+        self.assertEqual(counts["reopen_properties"], 1)
+        with (settings.exports_dir / "reopen_properties.csv").open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["lot_id"], "23260")
+        self.assertEqual(rows[0]["reopen_price"], "62330000")
+        self.assertEqual(rows[0]["item_status"], "ended")
+        self.assertEqual(rows[0]["close_reason"], "")
 
 
 if __name__ == "__main__":

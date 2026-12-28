@@ -323,18 +323,25 @@ class S3DeleteClient:
         return removed
 
     def prune_backup_versions(self, prefix: str = "state/backups/", keep: int = 4) -> dict:
-        """Keep the newest ``keep`` dated backups, one version each; purge everything older.
+        """Keep the newest ``keep`` dated gzipped backups, one version each; purge everything older.
 
-        Only keys matching ``<prefix>ea-YYYY-MM-DD.sqlite.gz`` are managed, so
-        unrelated objects under the prefix (for example a legacy uncompressed
-        backup) are left alone.
+        Managed keys are ``<prefix>ea-YYYY-MM-DD.sqlite.gz`` (the newest ``keep``
+        are retained with a single version) and legacy uncompressed
+        ``<prefix>ea-YYYY-MM-DD.sqlite`` backups (always purged, all versions,
+        because backups have been compressed since the retention change).
+        Unrelated objects under the prefix are left alone.
         """
-        pattern = re.compile(r"^" + re.escape(prefix) + r"ea-\d{4}-\d{2}-\d{2}\.sqlite\.gz$")
+        current_pattern = re.compile(r"^" + re.escape(prefix) + r"ea-\d{4}-\d{2}-\d{2}\.sqlite\.gz$")
+        legacy_pattern = re.compile(r"^" + re.escape(prefix) + r"ea-\d{4}-\d{2}-\d{2}\.sqlite$")
         by_key: dict[str, list[ObjectVersion]] = {}
+        legacy_keys: set[str] = set()
         for version in self.list_versions(prefix=prefix):
-            if pattern.match(version.key):
+            if current_pattern.match(version.key):
                 by_key.setdefault(version.key, []).append(version)
-        dated = sorted(by_key)
+            elif legacy_pattern.match(version.key):
+                legacy_keys.add(version.key)
+                by_key.setdefault(version.key, []).append(version)
+        dated = sorted(key for key in by_key if key not in legacy_keys)
         keep_count = max(0, int(keep))
         keep_keys = set(dated[-keep_count:]) if keep_count else set()
         purged_keys: list[str] = []

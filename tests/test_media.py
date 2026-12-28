@@ -123,6 +123,29 @@ class MediaTests(unittest.TestCase):
         finally:
             store.close()
 
+    def test_skip_image_families_leaves_images_pending_but_downloads_documents(self):
+        img = "https://cdn.test/0.jpg"
+        doc = "https://cdn.test/d.pdf"
+        settings, store = _setup(
+            self.tmp.name, [("image", 0, img, img), ("document", 0, doc, doc)]
+        )
+        settings = settings.with_overrides(skip_image_families="vehicles")
+        try:
+            http = FakeHttp(
+                {
+                    img: HttpResponse(200, img, {"content-type": "image/png"}, PNG),
+                    doc: HttpResponse(200, doc, {"content-type": "application/pdf"}, PDF),
+                }
+            )
+            stats = download_pending(store, http, settings, max_files=10, max_mb=10, image_mode="all")
+            self.assertEqual(stats.attempted, 1)
+            self.assertEqual(stats.downloaded, 1)
+            self.assertEqual(http.calls, [doc])
+            statuses = {r["kind"]: r["status"] for r in store.conn.execute("SELECT kind, status FROM assets")}
+            self.assertEqual(statuses, {"image": "pending", "document": "downloaded"})
+        finally:
+            store.close()
+
     def test_bad_html_fails_after_retries(self):
         img = "https://cdn.test/bad.jpg"
         settings, store = _setup(self.tmp.name, [("image", 0, img, img)])

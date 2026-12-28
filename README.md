@@ -10,13 +10,16 @@ Everything runs on the Python standard library and SQLite. There is no server to
 
 Each run:
 
-1. Pulls the active-lot listing for every public auction type (vehicles, properties, general/surplus items, number plates, Etisalat plans, and others).
-2. Records a `listing` observation only when a lot is new or its price, bid count, end time, or buy-now flag changes.
+1. Pulls the active-lot listing for every public auction type (vehicles, properties, general/surplus items, number plates, Etisalat plans, and others) plus the reopened-property listing ("Properties available for Re Open", `/api/Properties` with `IsPrevious: true`).
+2. Records a `listing` observation only when a lot is new or its price, bid count, end time, or buy-now flag changes. Buy-Now lots are not auctions, but their prices are recorded the same way (and are exact, not last-seen). When an active lot's end time moves later because a last-second bid extended it, the change is logged as an `extended` observation; a lot that comes back after ending is a `reopened` observation.
 3. Finalizes lots that disappear from a *successful* source: expired lots become `ended` (final price = last seen price, confidence `last_seen`); unexpired lots become `removed` after missing two snapshots. Sources that fail or return "no auction running" never finalize anything.
-4. Enriches a bounded number of active lot detail pages per run (`__NEXT_DATA__` payload) for specs, description, full gallery, and document links.
-5. Downloads a bounded number of images and documents for active lots, deduplicated by SHA-256 and stored under `media/<aa>/<sha256>.<ext>`. When Pillow is available, images are resized and re-encoded to compact WebP (or AVIF); otherwise the original file is kept.
+4. Enriches a bounded number of active lot detail pages per run (`__NEXT_DATA__` payload) for specs, description, full gallery (or cover image), and document links. Number-plate lots skip detail pages entirely (`detail_status='skipped'`): the listing API already has the plate number, code, pattern, price and bid count.
+5. Downloads a bounded number of images and documents for active lots, deduplicated by SHA-256 and stored under `media/<aa>/<sha256>.<ext>`. Plate images are skipped by default (`EA_SKIP_IMAGE_FAMILIES`), since they are just a graphic of the number already stored in text. When Pillow is available, images are resized and re-encoded to AVIF at quality 50 (max edge 960 px); if Pillow lacks an AVIF encoder it falls back to WebP at quality 78. Documents (PDFs) are always kept as-is.
 6. Applies media retention: once a lot has been ended or removed for `EA_MEDIA_RETENTION_DAYS` (default 5), its stored media is deleted from object storage and from the `assets` table. Price history, descriptions, specs, and each lot's image/document counts stay in SQLite forever. A file shared with an active or recently ended lot is never deleted.
-7. Exports CSVs and writes `health.json`, then exits with a status an automation can act on.
+7. Tracks re-opened properties: the previous-auctions listing is fetched every sync and each re-open episode is recorded in `reopen_listings` with its reopen price, bids, deadline, and close reason (`reopened` when it goes back to auction, `expired` when the deadline passes, `gone` when it vanishes).
+8. Exports CSVs and writes `health.json`, then exits with a status an automation can act on.
+
+A separate lightweight workflow (`.github/workflows/watch.yml`, command `python -m ea_tracker watch`) polls only the auction types that have lots ending soon around their closing times, so last-second bids, extended end times, and final prices are captured even though the full sync only runs every two hours.
 
 History starts at first collection; the public site does not expose historical prices.
 
@@ -26,6 +29,7 @@ History starts at first collection; the public site does not expose historical p
 | --- | --- | --- |
 | Vehicles & machinery | `/api/Vehicles` | 4, 33, 50, 53 |
 | Properties | `/api/Properties` | 9 |
+| Properties (re-open listings) | `/api/Properties` with `IsPrevious: true` | 9 |
 | General items & special auctions | `/api/Surpluses` | 5, 38, 39, 40, 41, 45, 48, 52, 59, 60, 61, 64, 65, 68 |
 | Number plates (online) | `/api/Plates` | 1, 7, 12, 15, 21, 25, 46, 47, 58 |
 | Number plates (buy now) | `/api/PlatesBuyNow` | 14, 16, 18, 23, 27 |
@@ -37,21 +41,24 @@ A `204`, or HTTP 400 with code `212`, means no auction of that type is running; 
 
 ### Data model
 
-SQLite (`ea.sqlite`) has five tables:
+SQLite (`ea.sqlite`) has six tables:
 
-- `items` — one row per `(auction_type_id, lot_id)`; the API `Id` is the lot key.
-- `observations` — price/bid/end-time history with `event` of `listing`, `detail`, `ended`, or `removed`.
+- `items` — one row per `(auction_type_id, lot_id)`; the API `Id` is the lot key. A property first encountered in the re-open listing starts as an `ended` item with `final_price_confidence='reopen_listing'` and the description that listing provides; if it later reopens, the regular active listing updates it and logs a `reopened` observation.
+- `observations` — price/bid/end-time history with `event` of `listing`, `detail`, `ended`, `removed`, `extended` (end time pushed later by a last-second bid), or `reopened` (lot came back after ending).
 - `assets` — image and document URLs for retained and queued media, with download status, attempts, SHA-256, byte size, and stored path. Rows whose media is removed by retention are deleted so the table stays bounded; `items.image_count` and `items.document_count` keep each lot's counts.
+- `reopen_listings` — one row per re-open episode of an ended property: first listed, last seen, last listed price/bids, the required reopen price, remove-at deadline, `closed_at`, and `close_reason` (`reopened`, `expired`, or `gone`).
 - `run_log` — one row per sync with counts, exit code, errors, and warnings (newest 500 rows kept).
 - `meta` — app/schema/parser versions.
 
-Detail pages move a lot's `detail_status` from `pending` to `ok`, `error` (retried up to 3 attempts), or `unavailable` (HTTP 404/410 or no lot payload; skipped until the lot disappears and comes back). Successfully fetched details are refreshed every 30 days by default. A lot that reappears after ending or removal is treated as a fresh listing and its details are fetched again.
+Detail pages move a lot's `detail_status` from `pending` to `ok`, `error` (retried up to 3 attempts), or `unavailable` (HTTP 404/410 or no lot payload; skipped until the lot disappears and comes back). Number-plate families are never fetched and stay `skipped`. Successfully fetched details are refreshed every 30 days by default. A lot that reappears after ending or removal is treated as a fresh listing and its details are fetched again.
 
-Media downloads use soft caps per run (250 files / 250 MB by default; the workflow uses 600 files). Only active lots are queued: pending/failed downloads on a lot that ended are dropped rather than left in the queue. Downloaded media stays until the lot has been inactive for `EA_MEDIA_RETENTION_DAYS` (default 5); the retention pass then deletes the object from the bucket and removes the asset rows. Pending assets get 3 attempts; failed assets on active lots are retried after a 7-day cooldown, up to 8 attempts. With `EA_IMAGE_MODE=cover`, only the first gallery image plus all documents are queued. Image URLs request `EA_IMAGE_WIDTH` x `EA_IMAGE_HEIGHT` (1280x960 by default) from the CDN.
+Media downloads use soft caps per run (250 files / 250 MB by default; the workflow uses 1,500 files / 250 MB). Only active lots are queued: pending/failed downloads on a lot that ended are dropped rather than left in the queue. Downloaded media stays until the lot has been inactive for `EA_MEDIA_RETENTION_DAYS` (default 5); the retention pass then deletes the object from the bucket and removes the asset rows. Pending assets get 3 attempts; failed assets on active lots are retried after a 7-day cooldown, up to 8 attempts. With `EA_IMAGE_MODE=cover`, only the first gallery image plus all documents are queued. Image URLs request `EA_IMAGE_WIDTH` x `EA_IMAGE_HEIGHT` (1280x960 by default) from the CDN.
 
-With `EA_OPTIMIZE_IMAGES=true` (the default) and Pillow installed, JPEG/PNG/WebP images are EXIF-rotated, scaled down so the longest edge is at most `EA_IMAGE_MAX_EDGE` (960 by default), and saved as WebP at `EA_IMAGE_QUALITY` (78) or AVIF if `EA_IMAGE_FORMAT=avif` (use quality around 55). The optimized file replaces the downloaded one only if it is smaller; animated GIF/WebP, SVG, HEIC, and any image Pillow cannot decode are stored unchanged. The original CDN URL stays in `assets.source_url`. The GitHub workflow installs Pillow automatically; for local runs, `pip install pillow` enables the same behavior, and without it images are stored as downloaded.
+`EA_SKIP_IMAGE_FAMILIES` excludes whole families from image downloads (their `assets` rows are marked skipped and nothing is uploaded). The default skips the three plate families; adding `vehicles` is the tight-storage mode that skips car/machinery photos too. Documents are never skipped by this setting, and `none` clears the list.
 
-Measured on live listings: 1280x960 CDN JPEGs averaged 89–145 KB, while stored WebP at 960 px and quality 78 averaged about 41–44 KB for vehicle photos, 43–64 KB for property photos, and 54 KB for furniture/general-item photos (roughly 50–60% smaller) at visually equivalent quality; AVIF at quality 55 was about 25–30% smaller than WebP.
+With `EA_OPTIMIZE_IMAGES=true` (the default) and Pillow installed, JPEG/PNG/WebP images are EXIF-rotated, scaled down so the longest edge is at most `EA_IMAGE_MAX_EDGE` (960 by default), and saved as AVIF at `EA_IMAGE_QUALITY` (50) — AVIF quality 50 looks roughly like WebP 78 and is about 25–40% smaller. If Pillow has no AVIF encoder the tracker falls back to WebP quality 78 automatically (`EA_IMAGE_FORMAT=webp` forces WebP). The optimized file replaces the downloaded one only if it is smaller; animated GIF/WebP, SVG, HEIC, and any image Pillow cannot decode are stored unchanged. The original CDN URL stays in `assets.source_url`. The GitHub workflow installs Pillow automatically and logs whether AVIF is available; for local runs, `pip install pillow` enables the same behavior, and without it images are stored as downloaded.
+
+Measured on live listings: 1280x960 CDN JPEGs averaged 89–145 KB; AVIF at 960 px and quality 50 measured about 33 KB per image on a live vehicle batch (23 files, 25–64 KB). Documents (PDFs) are stored as-is and average about 0.4 MB for vehicles and about 1 MB for properties.
 
 ### Outputs
 
@@ -64,10 +71,12 @@ Under the data directory (default `data/`):
 | `exports/active_items.csv` | Currently active lots |
 | `exports/price_history.csv` | Every observation, joined with lot title/url fields |
 | `exports/assets.csv` | Retained and queued images/documents with status, SHA-256, `stored_path`, and `public_url` (when `EA_MEDIA_PUBLIC_URL` is set) |
-| `health.json` | Last run, counts, media stats, errors/warnings — safe to read without the database |
-| `media/<aa>/<sha256>.<ext>` | Content-addressed images (`.webp`/`.avif` when optimized, otherwise original) and documents |
+| `exports/reopen_properties.csv` | Re-open listing episodes for ended properties (listed/reopen price, bids, deadline, close reason) |
+| `health.json` | Last run, counts, media stats, property re-open stats, errors/warnings — safe to read without the database |
+| `watch.json` | Written by `watch`: polls, extensions, finalizations, errors (in the data dir, not uploaded) |
+| `media/<aa>/<sha256>.<ext>` | Content-addressed images (`.avif`/`.webp` when optimized, otherwise original) and documents |
 
-To keep the git repository small over years, the GitHub workflow commits only `health.json` (every run) and `active_items.csv` (once per UTC day). `items.csv`, `price_history.csv`, and `assets.csv` are generated in CI for inspection but are git-ignored and not committed; regenerate all four at any time from the database with `python -m ea_tracker export --data-dir <dir>`.
+To keep the git repository small over years, the GitHub workflow commits only `health.json` (every run) and `active_items.csv` (once per UTC day). `items.csv`, `price_history.csv`, `assets.csv`, and `reopen_properties.csv` are generated in CI for inspection but are git-ignored and not committed; regenerate them all at any time from the database with `python -m ea_tracker export --data-dir <dir>`.
 
 `python -m ea_tracker doctor` exits `0` when healthy, `2` when degraded (stale, last run degraded, no active items), and `1` when failed.
 
@@ -93,10 +102,19 @@ Useful sync options:
 | `--max-media-mb N` | 250 | Soft byte budget for media per run; `0` = unlimited |
 | `--media-retention-days N` | 5 | Keep stored media for N days after a lot ends; `0` = keep forever (needs S3 env; skipped without object storage) |
 | `--image-mode all\|cover` | all | Gallery images or cover image + documents |
+| `--skip-image-families LIST` | plate families | Families whose images are never downloaded (documents always kept); `none` clears the list, add `vehicles` to also skip car/machinery photos |
 | `--no-media` | off | Skip media downloads |
 | `--no-export` | off | Skip CSV export |
 | `--delay`, `--timeout`, `--max-retries` | 0.2, 30, 4 | Network pacing |
 | `--contact`, `--data-dir`, `-v` | | Common options |
+
+Closing watch (polls only types with active lots ending soon; exits in seconds when nothing is closing):
+
+```bash
+python -m ea_tracker watch --data-dir data --lead-minutes 30 --interval 30 --max-minutes 45
+```
+
+It records price/bid changes and `extended` end times while lots close, finalizes lots that disappear from a successful poll, and writes `watch.json` with `changed: true` only when it wrote observations or finalizations.
 
 `doctor` options: `--json` for machine output, `--max-age-hours` (default 6), and remote modes:
 
@@ -108,16 +126,17 @@ python -m ea_tracker doctor --repo owner/repo --branch main --max-age-hours 8
 python -m ea_tracker doctor --git-dir C:\path\to\repo --branch main --max-age-hours 8
 ```
 
-Environment variables: `EA_DATA_DIR`, `EA_CONTACT`, `EA_REQUEST_DELAY`, `EA_TIMEOUT`, `EA_MAX_RETRIES`, `EA_IMAGE_WIDTH`, `EA_IMAGE_HEIGHT`, `EA_MEDIA_ENABLED`, `EA_IMAGE_MODE`, `EA_MEDIA_PUBLIC_URL`, `EA_OPTIMIZE_IMAGES`, `EA_IMAGE_FORMAT`, `EA_IMAGE_MAX_EDGE`, `EA_IMAGE_QUALITY`, `EA_MEDIA_RETENTION_DAYS`, plus `EA_LIMIT_DETAILS`, `EA_REFRESH_DETAILS_DAYS`, `EA_MAX_MEDIA_FILES`, `EA_MAX_MEDIA_MB`, and `EA_MAX_AGE_HOURS` as defaults for the matching options.
+Environment variables: `EA_DATA_DIR`, `EA_CONTACT`, `EA_REQUEST_DELAY`, `EA_TIMEOUT`, `EA_MAX_RETRIES`, `EA_IMAGE_WIDTH`, `EA_IMAGE_HEIGHT`, `EA_MEDIA_ENABLED`, `EA_IMAGE_MODE`, `EA_MEDIA_PUBLIC_URL`, `EA_OPTIMIZE_IMAGES`, `EA_IMAGE_FORMAT`, `EA_IMAGE_MAX_EDGE`, `EA_IMAGE_QUALITY`, `EA_MEDIA_RETENTION_DAYS`, `EA_SKIP_IMAGE_FAMILIES`, plus `EA_LIMIT_DETAILS`, `EA_REFRESH_DETAILS_DAYS`, `EA_MAX_MEDIA_FILES`, `EA_MAX_MEDIA_MB`, and `EA_MAX_AGE_HOURS` as defaults for the matching options.
 
 A first live run from a clean directory found about 1,800 active lots across 11 active auction types (1,324 vehicles, 104 general items, 287 buy-now plates, 52 properties, 30 online plates) in roughly 20 seconds of listing requests. Detail and media backlogs then drain at the per-run budgets.
 
 ## Deploy on GitHub Actions (no VPS)
 
-The repository ships two workflows:
+The repository ships three workflows:
 
-- `.github/workflows/sync.yml` — every 2 hours at :17 UTC (plus manual runs). Restores `state/ea.sqlite` from object storage, runs `sync` (details, media retention, media downloads, exports), uploads new media then the database, commits `data/health.json` every run and `data/exports/active_items.csv` once per UTC day, and fails the job if the sync exits non-zero.
-- `.github/workflows/backup.yml` — weekly on Sunday at 02:43 UTC. Verifies the database, uploads a gzipped `state/backups/ea-YYYY-MM-DD.sqlite.gz`, keeps the 4 newest weekly copies, and permanently removes older keys and noncurrent versions (needed because Backblaze B2 keeps file versions).
+- `.github/workflows/sync.yml` — every 2 hours at :17 UTC (plus manual runs). Restores `state/ea.sqlite` from object storage, runs `sync` (listings, re-open properties, details, media retention, media downloads with AVIF optimization, exports), uploads new media then the database, prunes old versions of `state/ea.sqlite`, commits `data/health.json` every run and `data/exports/active_items.csv` once per UTC day, and fails the job if the sync exits non-zero.
+- `.github/workflows/watch.yml` — three lightweight runs a day at the usual closing times (12:45 UTC for properties at 13:00, 13:45 UTC for vehicles/general items at 14:00, 16:15 UTC for online plates at 16:30; Dubai is UTC+4). Restores the database, runs `watch` (polls only types with lots ending within 30 minutes, every 30 seconds, for up to 45 minutes), uploads the database only if it recorded something, and prunes old `state/ea.sqlite` versions. It shares the `ea-tracker-sync` concurrency group with `sync.yml` so the two never overwrite each other's state.
+- `.github/workflows/backup.yml` — weekly on Sunday at 02:43 UTC. Verifies the database, uploads a gzipped `state/backups/ea-YYYY-MM-DD.sqlite.gz`, keeps the 4 newest weekly copies, and permanently removes older keys (including legacy uncompressed `ea-YYYY-MM-DD.sqlite` backups) and noncurrent versions (needed because Backblaze B2 keeps file versions).
 
 ### 1. Push the repository to GitHub
 
@@ -166,12 +185,13 @@ Variables:
 | `EA_REQUEST_DELAY` | `0.2` | Seconds between HTTP requests |
 | `EA_IMAGE_WIDTH`, `EA_IMAGE_HEIGHT` | `1280`, `960` | Requested CDN image size |
 | `EA_OPTIMIZE_IMAGES` | `true` | Re-encode images with Pillow (workflow installs it) |
-| `EA_IMAGE_FORMAT` | `webp` | `webp` (widely supported) or `avif` (smaller) |
+| `EA_IMAGE_FORMAT` | `avif` | `avif` (smallest; falls back to WebP if Pillow lacks AVIF) or `webp` to force WebP |
 | `EA_IMAGE_MAX_EDGE` | `960` | Longest stored edge in pixels; `0` keeps dimensions |
-| `EA_IMAGE_QUALITY` | `78` | Encoder quality 1–100 (try `55` with AVIF) |
+| `EA_IMAGE_QUALITY` | `50` | Encoder quality 1–100 (default 50 for AVIF, 78 for WebP) |
+| `EA_SKIP_IMAGE_FAMILIES` | plate families | Families whose images are skipped (`plates_online,plates_buy_now,plates_physical`); add `vehicles` to skip car/machinery photos too, `none` to clear |
 | `EA_LIMIT_DETAILS` | `250` | Detail pages per scheduled run |
 | `EA_REFRESH_DETAILS_DAYS` | `30` | Detail refresh age |
-| `EA_MAX_MEDIA_FILES` | `250` | Media files per scheduled run |
+| `EA_MAX_MEDIA_FILES` | `1500` | Media files per scheduled run (workflow default; CLI default 250) |
 | `EA_MAX_MEDIA_MB` | `250` | Media MB budget per scheduled run |
 | `EA_IMAGE_MODE` | `all` | `all` or `cover` for scheduled runs |
 | `EA_MEDIA_RETENTION_DAYS` | `5` | Days to keep stored media after a lot ends/removes; `0` keeps media forever |
@@ -212,7 +232,7 @@ The database and bucket stay consistent across runs: new media is uploaded befor
 
 To restore:
 
-1. Disable both workflows (Actions → workflow → `...` → Disable workflow) so no sync overwrites your restore.
+1. Disable all three workflows (Actions → workflow → `...` → Disable workflow) so no sync or closing watch overwrites your restore.
 2. Download the chosen backup and verify it locally: `gzip -dc ea-YYYY-MM-DD.sqlite.gz > ea.sqlite`, then `python -c "import sqlite3; print(sqlite3.connect('ea.sqlite').execute('PRAGMA integrity_check').fetchone())"` and run `python -m ea_tracker doctor --data-dir <dir>` against a folder containing it as `ea.sqlite` (plus your latest `health.json` if you have one).
 3. Upload it to `state/ea.sqlite` with your S3 tooling, re-enable the workflows, and trigger a manual run.
 
@@ -226,26 +246,27 @@ Media is the only large cost driver. Live samples across families (before retent
 - Properties: 9–100 photos (about 43) plus 0–5 documents per lot.
 - General/surplus items: 16–224 photos, some with a PDF; plates: one photo, no documents.
 
-At WebP 960 px quality 78 (about 45–55 KB per image), full galleries and documents cost roughly **2.5–3 GB per week** (about 0.4 GB/day, 140–150 GB/year) in new lots. The active catalogue on its own (live lots only) is around **3.5–4 GB** once fully downloaded. Keeping every gallery forever would fill the 10 GB free tier in about three weeks.
+At the old WebP 960 px quality 78 setting (about 45–55 KB per image), full galleries and documents cost roughly **2.5–3 GB per week** in new lots. The default is now AVIF at 960 px quality 50 (about 33 KB per image measured on a live vehicle batch, roughly 25–40% smaller than WebP; plate images are skipped entirely), so new-lot media is roughly **1.5–2 GB per week** including documents. Without retention, any gallery policy fills the 10 GB free tier in a few weeks.
 
-Media retention keeps the steady state bounded:
+Retention plus AVIF keeps the steady state bounded inside the 10 GB free tier:
 
 | Policy | Approximate steady-state storage |
 | --- | --- |
-| Full galleries + documents, live lots + 5-day retention (default) | ~5.5–6.5 GB |
-| Same with 7-day retention | ~6.5–7.5 GB |
-| Same with 3-day retention | ~5–5.5 GB |
-| Retention disabled (`EA_MEDIA_RETENTION_DAYS=0`) | grows ~2.5–3 GB/week |
+| Full galleries + documents, live lots + 5-day retention (default, AVIF q50) | ~3.5–4.5 GB |
+| Same with 7-day retention | ~4–5.5 GB |
+| Same with 3-day retention | ~3–4 GB |
+| Tight mode: `EA_SKIP_IMAGE_FAMILIES` includes `vehicles` (documents kept, property/surplus photos kept) | ~1–1.5 GB |
+| Retention disabled (`EA_MEDIA_RETENTION_DAYS=0`) | grows ~1.5–2 GB/week |
 
 The `assets.downloaded_bytes` field in `health.json` reports retained media bytes, so you can watch actual usage. The rest of the state is deliberately small: `items` and `observations` grow with each lot and bid change (roughly tens of MB per year), rows for removed media are deleted, `run_log` is capped at 500 rows, only `health.json` + daily `active_items.csv` are committed to git, old bucket versions are purged (media retention, `state/ea.sqlite`, and backups), and backups are 4 gzipped weekly copies. Expect the database and backups together to reach only a few hundred MB after several years.
 
 Knobs, roughly in order of impact:
 
 1. `EA_MEDIA_RETENTION_DAYS` — default 5; lower it to 3 for more headroom, or raise it to 7 for a week-long grace window after an auction ends. `0` keeps everything forever and will exceed the free tier quickly.
-2. `EA_IMAGE_MODE=cover` — only the cover image per lot plus all documents for live lots; cuts the media footprint sharply if you do not need every gallery photo.
-3. `EA_IMAGE_FORMAT=avif` (with `EA_IMAGE_QUALITY=55`) — roughly 25–30% smaller than WebP; supported by current browsers.
+2. `EA_SKIP_IMAGE_FAMILIES` — default skips plate images only. Add `vehicles` (`vehicles,plates_online,plates_buy_now,plates_physical`) to skip car/machinery gallery photos as well; every PDF is still saved, as are property and general-item photos. `none` re-enables plate images.
+3. `EA_IMAGE_MODE=cover` — only the cover image per lot plus all documents for live lots; cuts the media footprint sharply if you do not need every gallery photo.
 4. `EA_IMAGE_MAX_EDGE=800` (and/or `EA_IMAGE_WIDTH`/`EA_IMAGE_HEIGHT` around `800` x `600`) — smaller stored images.
-5. `EA_IMAGE_QUALITY` — lower it (for example 70) for smaller files at some quality cost.
+5. `EA_IMAGE_QUALITY` — default 50 for AVIF (roughly WebP 78 looks); lower it for smaller files at some quality cost.
 6. `EA_MAX_MEDIA_FILES` and `EA_MAX_MEDIA_MB` — cap how much is downloaded per run.
 7. Sync cadence in `sync.yml` — fewer runs per day slows detail/media catch-up but keeps listing coverage as long as runs stay under a few hours.
 
@@ -271,8 +292,8 @@ No setup like this is "set and forget", but this one is built so failures are vi
 - **Emirates Auction changes are the main risk.** The API endpoints, `__NEXT_DATA__` page payload, CDN URL templates, or access rules can change at any time, and permission to access the site is not something this project controls. Listing breakage shows up as a failed/degraded run within hours; a detail-page format change shows up as detail errors while listing history keeps flowing. Fixes are normally localized to `sources.py` or `parsers.py` and covered by the fixture tests.
 - **GitHub may pause the schedule.** In public repositories, GitHub can disable scheduled workflows after 60 days without repository activity. This workflow pushes a commit every run, which normally keeps the repository active, but the rule is applied automatically and not fully documented. If a check-in reports that the tracker is stale, open the Actions tab: a "workflow was disabled" banner has a one-click **Enable workflow** button (or `gh workflow enable sync.yml`). Running the workflow manually also clears it.
 - **GitHub cron is best effort.** Runs can be delayed at busy times, which the 8-hour freshness check tolerates. If runs stop entirely, the OpenCode automation (or GitHub's failed-workflow email) is your alert; nothing in the database is lost by a missed run.
-- **Storage is bounded by design.** Full media is kept for live lots plus a short grace window after they end (default 5 days, `EA_MEDIA_RETENTION_DAYS`), then removed from the bucket; price history, descriptions, specs, and per-lot media counts stay forever. Git holds only `health.json` and the daily active snapshot, backups are 4 compressed weekly copies, and old asset rows are deleted. Check `assets.downloaded_bytes` in `health.json` occasionally and lower the retention days or switch to `cover`/`avif` if the bucket approaches 8–9 GB (see [Storage growth and cost controls](#storage-growth-and-cost-controls)).
-- **Keep the code boring.** The tracker itself still has no required pip packages (Pillow is used only when present, and the workflow pins it to `13.x`), Python is pinned to 3.12 in CI, and the SQLite schema has a version number for future migrations. Updating the two GitHub action versions in the workflows is the only routine maintenance.
+- **Storage is bounded by design.** Full media (AVIF, plate images skipped) is kept for live lots plus a short grace window after they end (default 5 days, `EA_MEDIA_RETENTION_DAYS`), then removed from the bucket; price history, descriptions, specs, and per-lot media counts stay forever. Git holds only `health.json` and the daily active snapshot, backups are 4 compressed weekly copies, and old asset rows are deleted. Check `assets.downloaded_bytes` in `health.json` occasionally and lower the retention days, set `EA_SKIP_IMAGE_FAMILIES=vehicles`, or switch to `cover` if the bucket approaches 8–9 GB (see [Storage growth and cost controls](#storage-growth-and-cost-controls)).
+- **Keep the code boring.** The tracker itself still has no required pip packages (Pillow is used only when present, and the workflow pins it to `13.x`), Python is pinned to 3.12 in CI, and the SQLite schema has a version number for future migrations. Bumping the action versions in the three workflows is the only routine maintenance; they currently use `actions/checkout@v7` and `actions/setup-python@v7`.
 
 ## Monitoring with OpenCode
 
