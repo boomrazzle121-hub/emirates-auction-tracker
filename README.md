@@ -52,7 +52,7 @@ SQLite (`ea.sqlite`) has six tables:
 
 Detail pages move a lot's `detail_status` from `pending` to `ok`, `error` (retried up to 3 attempts), or `unavailable` (HTTP 404/410 or no lot payload; skipped until the lot disappears and comes back). Number-plate families are never fetched and stay `skipped`. Successfully fetched details are refreshed every 30 days by default. A lot that reappears after ending or removal is treated as a fresh listing and its details are fetched again.
 
-Media downloads use soft caps per run (250 files / 250 MB by default; the workflow uses 1,500 files / 250 MB). Only active lots are queued: pending/failed downloads on a lot that ended are dropped rather than left in the queue. Downloaded media stays until the lot has been inactive for `EA_MEDIA_RETENTION_DAYS` (default 5); the retention pass then deletes the object from the bucket and removes the asset rows. Pending assets get 3 attempts; failed assets on active lots are retried after a 7-day cooldown, up to 8 attempts. With `EA_IMAGE_MODE=cover`, only the first gallery image plus all documents are queued. Image URLs request `EA_IMAGE_WIDTH` x `EA_IMAGE_HEIGHT` (1280x960 by default) from the CDN.
+Media downloads use soft caps per run (250 files / 250 MB by default; the workflow uses 800 files / 250 MB). GitHub runners pull images from the CDN at roughly 1.5–2 s each (latency, not image encoding), so 800 keeps a catch-up run around 25–35 minutes including upload, safely inside the 60-minute job limit. Only active lots are queued: pending/failed downloads on a lot that ended are dropped rather than left in the queue. Downloaded media stays until the lot has been inactive for `EA_MEDIA_RETENTION_DAYS` (default 5); the retention pass then deletes the object from the bucket and removes the asset rows. Pending assets get 3 attempts; failed assets on active lots are retried after a 7-day cooldown, up to 8 attempts. With `EA_IMAGE_MODE=cover`, only the first gallery image plus all documents are queued. Image URLs request `EA_IMAGE_WIDTH` x `EA_IMAGE_HEIGHT` (1280x960 by default) from the CDN.
 
 `EA_SKIP_IMAGE_FAMILIES` excludes whole families from image downloads (their `assets` rows are marked skipped and nothing is uploaded). The default skips the three plate families; adding `vehicles` is the tight-storage mode that skips car/machinery photos too. Documents are never skipped by this setting, and `none` clears the list.
 
@@ -191,7 +191,7 @@ Variables:
 | `EA_SKIP_IMAGE_FAMILIES` | plate families | Families whose images are skipped (`plates_online,plates_buy_now,plates_physical`); add `vehicles` to skip car/machinery photos too, `none` to clear |
 | `EA_LIMIT_DETAILS` | `250` | Detail pages per scheduled run |
 | `EA_REFRESH_DETAILS_DAYS` | `30` | Detail refresh age |
-| `EA_MAX_MEDIA_FILES` | `1500` | Media files per scheduled run (workflow default; CLI default 250) |
+| `EA_MAX_MEDIA_FILES` | `800` | Media files per scheduled run (workflow default; CLI default 250) |
 | `EA_MAX_MEDIA_MB` | `250` | Media MB budget per scheduled run |
 | `EA_IMAGE_MODE` | `all` | `all` or `cover` for scheduled runs |
 | `EA_MEDIA_RETENTION_DAYS` | `5` | Days to keep stored media after a lot ends/removes; `0` keeps media forever |

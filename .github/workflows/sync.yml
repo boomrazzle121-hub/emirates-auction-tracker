@@ -19,9 +19,9 @@ on:
         type: string
         default: "5"
       max_media_files:
-        description: "Max media files this run (0 = unlimited)"
+        description: "Max media files this run (0 = unlimited; 800 keeps a catch-up run ~25-35 min)"
         type: string
-        default: "1500"
+        default: "800"
       max_media_mb:
         description: "Soft media byte budget in MB this run (0 = unlimited)"
         type: string
@@ -48,7 +48,11 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Image downloads take ~1.5-2 s each from GitHub runners (CDN latency, not
+    # encoding), so a 1,500-file catch-up run ran past 45 min and the job was
+    # cancelled before uploading anything. The default budget (800 files) lands
+    # around 25-35 min including upload; 60 min leaves headroom for slow CDN days.
+    timeout-minutes: 60
     env:
       PYTHONUNBUFFERED: "1"
       EA_CONTACT: ${{ vars.EA_CONTACT }}
@@ -158,7 +162,7 @@ jobs:
           # variables, then these built-in defaults.
           LIMIT_DETAILS: ${{ github.event.inputs.limit_details || vars.EA_LIMIT_DETAILS || '250' }}
           REFRESH_DAYS: ${{ github.event.inputs.refresh_details_days || vars.EA_REFRESH_DETAILS_DAYS || '30' }}
-          MAX_MEDIA_FILES: ${{ github.event.inputs.max_media_files || vars.EA_MAX_MEDIA_FILES || '1500' }}
+          MAX_MEDIA_FILES: ${{ github.event.inputs.max_media_files || vars.EA_MAX_MEDIA_FILES || '800' }}
           MAX_MEDIA_MB: ${{ github.event.inputs.max_media_mb || vars.EA_MAX_MEDIA_MB || '250' }}
           IMAGE_MODE: ${{ github.event.inputs.image_mode || vars.EA_IMAGE_MODE || 'all' }}
           SKIP_MEDIA: ${{ github.event.inputs.skip_media || 'false' }}
