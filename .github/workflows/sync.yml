@@ -14,6 +14,10 @@ on:
         description: "Re-fetch active lot details older than this many days (0 = never)"
         type: string
         default: "30"
+      media_retention_days:
+        description: "Days to keep stored media after a lot ends (0 = keep forever)"
+        type: string
+        default: "5"
       max_media_files:
         description: "Max media files this run (0 = unlimited)"
         type: string
@@ -56,6 +60,7 @@ jobs:
       EA_IMAGE_FORMAT: ${{ vars.EA_IMAGE_FORMAT }}
       EA_IMAGE_MAX_EDGE: ${{ vars.EA_IMAGE_MAX_EDGE }}
       EA_IMAGE_QUALITY: ${{ vars.EA_IMAGE_QUALITY }}
+      EA_MEDIA_RETENTION_DAYS: ${{ vars.EA_MEDIA_RETENTION_DAYS || '5' }}
       S3_BUCKET: ${{ secrets.S3_BUCKET }}
       S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
       S3_REGION: ${{ secrets.S3_REGION }}
@@ -148,6 +153,7 @@ jobs:
           MAX_MEDIA_MB: ${{ github.event.inputs.max_media_mb || vars.EA_MAX_MEDIA_MB || '250' }}
           IMAGE_MODE: ${{ github.event.inputs.image_mode || vars.EA_IMAGE_MODE || 'all' }}
           SKIP_MEDIA: ${{ github.event.inputs.skip_media || 'false' }}
+          RETENTION_DAYS: ${{ github.event.inputs.media_retention_days || vars.EA_MEDIA_RETENTION_DAYS || '5' }}
         run: |
           args=(
             sync
@@ -157,6 +163,7 @@ jobs:
             --max-media-files "$MAX_MEDIA_FILES"
             --max-media-mb "$MAX_MEDIA_MB"
             --image-mode "$IMAGE_MODE"
+            --media-retention-days "$RETENTION_DAYS"
           )
           if [ "$STORAGE_ENABLED" != "1" ] || [ "$SKIP_MEDIA" = "true" ]; then
             args+=(--no-media)
@@ -183,7 +190,7 @@ jobs:
               --endpoint-url "$S3_ENDPOINT" --only-show-errors
           fi
 
-      - name: Commit exports and health
+      - name: Commit health and daily active snapshot
         if: always() && steps.sync.outputs.exit_code != ''
         shell: bash
         env:
@@ -191,7 +198,16 @@ jobs:
         run: |
           git config user.name "ea-tracker[bot]"
           git config user.email "ea-tracker[bot]@users.noreply.github.com"
-          candidates=(data/exports data/health.json)
+          # Keep the repository small for multi-year operation: health.json is
+          # committed every run (small, keeps the schedule active and feeds the
+          # check-in), and the bounded active_items.csv only on the first runs of
+          # each UTC day (the checkout is shallow, so use the clock rather than
+          # git history). Full history exports are written to data/exports but
+          # stay untracked; regenerate them with `python -m ea_tracker export`.
+          candidates=(data/health.json)
+          if [ -e data/exports/active_items.csv ] && [ "$(date -u +%H)" -lt 2 ]; then
+            candidates+=(data/exports/active_items.csv)
+          fi
           if [ "$STORAGE_ENABLED" != "1" ]; then
             candidates+=(data/ea.sqlite)
           fi

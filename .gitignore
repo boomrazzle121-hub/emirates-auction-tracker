@@ -13,6 +13,10 @@ data/ea.sqlite-wal
 data/ea.sqlite-shm
 data/media/
 data/exports/*.tmp
+# Full-history exports grow without bound; only the bounded active snapshot is tracked.
+data/exports/items.csv
+data/exports/price_history.csv
+data/exports/assets.csv
 data/health.json.tmp
 data-dev/
 

@@ -5,9 +5,10 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 from .config import (
     APP_VERSION,
@@ -124,6 +125,7 @@ CREATE TABLE IF NOT EXISTS assets (
 );
 CREATE INDEX IF NOT EXISTS idx_assets_status ON assets(status, kind, position, item_id);
 CREATE INDEX IF NOT EXISTS idx_assets_item ON assets(item_id, kind);
+CREATE INDEX IF NOT EXISTS idx_assets_stored_path ON assets(stored_path);
 
 CREATE TABLE IF NOT EXISTS run_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -171,6 +173,16 @@ INSERT INTO items (
     ?, ?, ?
 )
 """
+
+
+@dataclass
+class RetentionPlan:
+    """What media retention may remove, computed from the current database state."""
+
+    expired_items: int
+    unfinished_asset_ids: list[int]
+    downloaded_assets: list[dict[str, Any]]
+    retained_paths: set[str]
 
 
 def _json(value: Any) -> str:
@@ -321,7 +333,10 @@ class Store:
         prev_status = row["status"]
         if changed:
             detail_status = row["detail_status"]
-            if prev_status != "active" and detail_status == "unavailable":
+            # A lot that reappears after ending/removal (or whose detail page was
+            # missing) is treated as a fresh listing: re-fetch details, which also
+            # re-queues any media that retention removed earlier.
+            if prev_status != "active" and detail_status in ("unavailable", "ok"):
                 detail_status = "pending"
             self.conn.execute(
                 """
@@ -675,20 +690,24 @@ class Store:
         *,
         retry_failed_after_days: int = 7,
     ) -> list[sqlite3.Row]:
-        """Queue pending assets, plus old failures on a weekly cooldown (max 8 attempts)."""
+        """Queue pending assets for active lots, plus old failures on a weekly cooldown (max 8 attempts).
+
+        Only active lots are queued: media for a lot that already ended is kept for
+        the retention window, but unfinished downloads for ended lots are dropped
+        so the per-run budget goes to live auctions.
+        """
         cover_clause = "" if image_mode == "all" else " AND (a.kind = 'document' OR a.position = 0)"
         cutoff = to_utc_iso(utc_now() - timedelta(days=max(1, int(retry_failed_after_days))))
         sql = f"""
             SELECT a.*, i.status AS item_status, i.ends_at AS item_ends_at
             FROM assets a JOIN items i ON i.id = a.item_id
-            WHERE (
+            WHERE i.status = 'active' AND (
                 (a.status = 'pending' AND a.attempts < 3)
                 OR (a.status = 'failed' AND a.attempts < 8 AND a.updated_at < ?)
             ){cover_clause}
             ORDER BY
                 CASE a.kind WHEN 'document' THEN 0 ELSE 1 END,
                 a.position ASC,
-                CASE i.status WHEN 'active' THEN 0 ELSE 1 END,
                 CASE WHEN i.ends_at IS NULL THEN 1 ELSE 0 END,
                 i.ends_at ASC,
                 a.item_id ASC,
@@ -729,8 +748,89 @@ class Store:
         )
 
     # ------------------------------------------------------------------
+    # Media retention
+    # ------------------------------------------------------------------
+    def media_retention_plan(self, cutoff_iso: str) -> RetentionPlan:
+        """Return assets eligible for retention cleanup and paths still in use.
+
+        - pending/failed rows on any inactive lot are dead queue entries (the queue
+          only serves active lots) and have no stored object;
+        - downloaded rows on inactive lots that ended at or before ``cutoff_iso``
+          are expired;
+        - ``retained_paths`` are stored objects still referenced by a downloaded
+          asset on a lot that is active or ended after the cutoff.
+        """
+        expired = "i.status <> 'active' AND COALESCE(i.ended_at, i.updated_at) <= ?"
+        expired_items = int(
+            self.conn.execute(
+                f"SELECT COUNT(*) AS n FROM items i WHERE {expired}", (cutoff_iso,)
+            ).fetchone()["n"]
+        )
+        unfinished = [
+            int(r["id"])
+            for r in self.conn.execute(
+                """
+                SELECT a.id FROM assets a JOIN items i ON i.id = a.item_id
+                WHERE i.status <> 'active' AND a.status IN ('pending', 'failed')
+                ORDER BY a.id
+                """
+            )
+        ]
+        downloaded = [
+            dict(r)
+            for r in self.conn.execute(
+                f"""
+                SELECT a.id, a.item_id, a.kind, a.stored_path, a.bytes
+                FROM assets a JOIN items i ON i.id = a.item_id
+                WHERE a.status = 'downloaded' AND {expired}
+                ORDER BY a.id
+                """,
+                (cutoff_iso,),
+            )
+        ]
+        retained_paths = {
+            str(r["stored_path"])
+            for r in self.conn.execute(
+                f"""
+                SELECT DISTINCT a.stored_path FROM assets a JOIN items i ON i.id = a.item_id
+                WHERE a.status = 'downloaded' AND a.stored_path IS NOT NULL
+                  AND NOT ({expired})
+                """,
+                (cutoff_iso,),
+            )
+        }
+        return RetentionPlan(expired_items, unfinished, downloaded, retained_paths)
+
+    def delete_assets(self, asset_ids: Iterable[int]) -> int:
+        ids = [int(x) for x in asset_ids]
+        if not ids:
+            return 0
+        deleted = 0
+        with self.conn:
+            for start in range(0, len(ids), 400):
+                chunk = ids[start : start + 400]
+                marks = ",".join("?" for _ in chunk)
+                cur = self.conn.execute(f"DELETE FROM assets WHERE id IN ({marks})", chunk)
+                deleted += max(0, int(cur.rowcount or 0))
+        return deleted
+
+    # ------------------------------------------------------------------
     # Run log
     # ------------------------------------------------------------------
+    def prune_run_log(self, keep: int = 500) -> int:
+        """Keep only the newest ``keep`` run_log rows so the table stays small over years."""
+        keep = max(1, int(keep))
+        with self.conn:
+            cur = self.conn.execute(
+                """
+                DELETE FROM run_log WHERE id NOT IN (
+                    SELECT id FROM run_log ORDER BY id DESC LIMIT ?
+                )
+                """,
+                (keep,),
+            )
+            return max(0, int(cur.rowcount or 0))
+
     def start_run(self, started_at: str, mode: str) -> int:
         cur = self.conn.execute(
             "INSERT INTO run_log(started_at, status, mode) VALUES (?, 'running', ?)",

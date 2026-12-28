@@ -22,7 +22,9 @@ from .media import download_pending
 from .models import MediaStats
 from .net import HttpClient
 from .normalize import fallback_detail_url, utc_now, utc_now_iso
+from .objectstore import S3DeleteClient
 from .parsers import DetailParseError, parse_detail_html
+from .retention import prune_expired_media
 from .sources import FetchOutcome, pull_all_sources
 from .store import Store
 
@@ -317,7 +319,34 @@ def run_sync(
             )
 
         # ------------------------------------------------------------------
-        # 3. Media downloads
+        # 3. Media retention (keeps object storage bounded over years)
+        # ------------------------------------------------------------------
+        if settings.media_enabled:
+            retention_stats = prune_expired_media(store, settings)
+            summary["retention"] = retention_stats.as_dict()
+            if retention_stats.warnings:
+                warnings.extend(retention_stats.warnings)
+        else:
+            summary["retention"] = {
+                "retention_days": settings.media_retention_days,
+                "skipped_reason": "media disabled",
+            }
+
+        # Storage hygiene: versioned buckets (Backblaze B2 versions every upload)
+        # keep old copies of state/ea.sqlite on each overwrite; keep only the
+        # current version so old databases do not pile up at 12 copies/day.
+        s3_client = S3DeleteClient.from_env()
+        if s3_client is not None:
+            try:
+                removed_versions = s3_client.prune_noncurrent("state/ea.sqlite")
+                summary["storage_hygiene"] = {"state_versions_deleted": removed_versions}
+            except Exception as exc:
+                message = f"storage hygiene: could not prune old state/ea.sqlite versions: {exc}"
+                warnings.append(message)
+                logger.warning(message)
+
+        # ------------------------------------------------------------------
+        # 4. Media downloads
         # ------------------------------------------------------------------
         if settings.media_enabled:
             media_stats: MediaStats = download_pending(
@@ -350,7 +379,7 @@ def run_sync(
             summary["media"] = {"enabled": False, "reason": "disabled by configuration"}
 
         # ------------------------------------------------------------------
-        # 4. Anomaly checks and status
+        # 5. Anomaly checks and status
         # ------------------------------------------------------------------
         if active_seen == 0:
             fatal = True
@@ -397,6 +426,10 @@ def run_sync(
             warnings_json=json.dumps(warnings, ensure_ascii=False),
             summary_json=json.dumps(summary, ensure_ascii=False),
         )
+        try:
+            store.prune_run_log(keep=500)
+        except Exception:
+            logger.exception("could not prune old run_log rows")
         health = build_health(store, settings)
         write_health(settings, health)
         logger.info(

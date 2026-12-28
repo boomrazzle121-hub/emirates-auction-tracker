@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
-from .config import APP_VERSION, PARSER_VERSION, SCHEMA_VERSION, Settings
+from .config import APP_VERSION, DEFAULT_MEDIA_RETENTION_DAYS, PARSER_VERSION, SCHEMA_VERSION, Settings
 from .exports import export_all
 from .health import (
     build_health,
@@ -66,6 +66,8 @@ def _settings_from_args(args: argparse.Namespace, *, sync: bool = False) -> Sett
             overrides["media_enabled"] = False
         if getattr(args, "image_mode", None):
             overrides["image_mode"] = args.image_mode
+        if getattr(args, "media_retention_days", None) is not None:
+            overrides["media_retention_days"] = max(0, int(args.media_retention_days))
     base = Settings.from_env(data_dir=args.data_dir)
     return base.with_overrides(**overrides)
 
@@ -116,6 +118,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Soft media byte budget in MB per run; 0 = unlimited (default 250, env EA_MAX_MEDIA_MB)",
     )
     sync.add_argument("--no-media", action="store_true", help="Skip image/document downloads for this run")
+    sync.add_argument(
+        "--media-retention-days",
+        type=int,
+        default=_env_int("EA_MEDIA_RETENTION_DAYS", DEFAULT_MEDIA_RETENTION_DAYS),
+        help="Days to keep stored media after a lot ends; 0 = keep forever (default 5, env EA_MEDIA_RETENTION_DAYS)",
+    )
     sync.add_argument(
         "--image-mode",
         choices=("all", "cover"),

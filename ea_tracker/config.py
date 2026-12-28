@@ -20,6 +20,7 @@ DEFAULT_TIMEOUT = 30.0
 DEFAULT_MAX_RETRIES = 4
 DEFAULT_IMAGE_WIDTH = 1280
 DEFAULT_IMAGE_HEIGHT = 960
+DEFAULT_MEDIA_RETENTION_DAYS = 5
 
 
 def _env_int(env: Mapping[str, str], name: str, default: int) -> int:
@@ -65,6 +66,9 @@ class Settings:
     image_format: str = "webp"  # "webp" or "avif" (needs Pillow)
     image_max_edge: int = 960  # longest stored edge in pixels; 0 = keep dimensions
     image_quality: int = 78  # 1-100; AVIF looks good around 50-60
+    # Days to keep stored media after a lot ends/removes (0 = keep forever).
+    # Only applied when object storage is configured; text history is always kept.
+    media_retention_days: int = DEFAULT_MEDIA_RETENTION_DAYS
 
     @property
     def db_path(self) -> Path:
@@ -116,6 +120,9 @@ class Settings:
             image_format=image_format,
             image_max_edge=max(0, _env_int(env, "EA_IMAGE_MAX_EDGE", 960)),
             image_quality=min(100, max(1, _env_int(env, "EA_IMAGE_QUALITY", 78))),
+            media_retention_days=max(
+                0, _env_int(env, "EA_MEDIA_RETENTION_DAYS", DEFAULT_MEDIA_RETENTION_DAYS)
+            ),
         )
 
     def with_overrides(self, **kwargs) -> "Settings":
@@ -134,6 +141,7 @@ class Settings:
             "image_format": self.image_format,
             "image_max_edge": self.image_max_edge,
             "image_quality": self.image_quality,
+            "media_retention_days": self.media_retention_days,
         }
         for key, value in kwargs.items():
             if value is not None:

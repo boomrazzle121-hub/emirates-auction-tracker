@@ -75,8 +75,9 @@ The prompt version costs a small amount of model usage per run but gives you a r
 ## 4. What the automation can and cannot see
 
 - It sees the last run recorded in `data/health.json` as committed by the sync workflow. Upload of the database and media happens before that commit, so a healthy snapshot means the state was stored.
-- It does not verify that media files are still retrievable from the bucket. Spot-check `public_url` links in `exports/assets.csv` occasionally if public access matters to you.
-- In git-backed mode without object storage, `health.json` is still committed on every sync, so the same automation works; `pending` media counts will simply stay at zero because media downloading is disabled.
+- It does not verify that media files are still retrievable from the bucket. The run summary's `retention` block reports expired objects deleted, bytes freed, and any delete failures (also surfaced in `last_run.warnings` and `doctor` output).
+- `assets.pending` counts queue items for active lots only. Media for a lot that ends is kept for `EA_MEDIA_RETENTION_DAYS` (default 5), then deleted from the bucket and `assets` table by design, so a falling or bounded `assets.downloaded_bytes` is expected.
+- In git-backed mode without object storage, `health.json` is still committed on every sync, so the same automation works; `pending` media counts will simply stay at zero because media downloading and retention are skipped.
 - A workflow that is disabled or fails before running Python will stop updating `health.json`, which the freshness check catches. GitHub can auto-disable schedules in public repos after 60 days without repository activity; the sync bot's commits normally prevent that, but if it happens, re-enable the workflow from the Actions tab.
 
 ## 5. Manual commands for follow-up
@@ -88,6 +89,6 @@ python C:\Users\USER\ALL_PROJECTS\emirates-auction-tracker\scripts\ea.py doctor 
 # Local database report (after a local sync or a manual download of ea.sqlite into data\)
 python C:\Users\USER\ALL_PROJECTS\emirates-auction-tracker\scripts\ea.py doctor --data-dir C:\Users\USER\ALL_PROJECTS\emirates-auction-tracker\data
 
-# Regenerate CSVs and health.json from a local database
+# Regenerate CSVs and health.json from a local database (full-history CSVs are not kept in git)
 python C:\Users\USER\ALL_PROJECTS\emirates-auction-tracker\scripts\ea.py export --data-dir C:\Users\USER\ALL_PROJECTS\emirates-auction-tracker\data
 ```

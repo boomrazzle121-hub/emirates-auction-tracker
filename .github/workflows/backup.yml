@@ -21,6 +21,7 @@ jobs:
     env:
       S3_BUCKET: ${{ secrets.S3_BUCKET }}
       S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+      S3_REGION: ${{ secrets.S3_REGION }}
       AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
       AWS_DEFAULT_REGION: ${{ secrets.S3_REGION || 'auto' }}
@@ -28,6 +29,9 @@ jobs:
       AWS_REQUEST_CHECKSUM_CALCULATION: when_required
       AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
     steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
       - name: Check object storage configuration
         id: storage
         shell: bash
@@ -74,24 +78,33 @@ jobs:
         shell: bash
         run: |
           day="$(date -u +%F)"
-          key="state/backups/ea-${day}.sqlite"
-          aws s3 cp data/ea.sqlite "s3://$S3_BUCKET/${key}" \
+          key="state/backups/ea-${day}.sqlite.gz"
+          # Compressed copies keep a month of weekly backups small enough for a free bucket.
+          gzip -6 -c data/ea.sqlite > "data/ea-${day}.sqlite.gz"
+          aws s3 cp "data/ea-${day}.sqlite.gz" "s3://$S3_BUCKET/${key}" \
             --endpoint-url "$S3_ENDPOINT" --only-show-errors
-          mapfile -t keys < <(
-            aws s3 ls "s3://$S3_BUCKET/state/backups/" --endpoint-url "$S3_ENDPOINT" \
-              | awk '{print $4}' | grep -E '^ea-[0-9]{4}-[0-9]{2}-[0-9]{2}\.sqlite$' | sort || true
+          keep=4
+          # Backblaze B2 keeps file versions, so `aws s3 rm` would only hide old
+          # backups while they keep costing storage. Purge every version of keys
+          # beyond the newest `keep`, and remove noncurrent versions of kept keys.
+          python3 - "$keep" <<'PY'
+          import sys
+
+          from ea_tracker.objectstore import S3DeleteClient
+
+          keep = int(sys.argv[1])
+          client = S3DeleteClient.from_env()
+          if client is None:
+              sys.exit("Object storage environment is incomplete; cannot prune old backups.")
+          result = client.prune_backup_versions("state/backups/", keep=keep)
+          print(
+              "Backup cleanup: versions_deleted={versions_deleted} purged_keys={purged_keys} kept_keys={kept_keys}".format(
+                  **result
+              )
           )
-          count="${#keys[@]}"
-          keep=12
-          if [ "$count" -gt "$keep" ]; then
-            for old in "${keys[@]:0:$((count - keep))}"; do
-              aws s3 rm "s3://$S3_BUCKET/state/backups/$old" \
-                --endpoint-url "$S3_ENDPOINT" --only-show-errors
-              echo "Removed old backup: $old"
-            done
-          fi
+          PY
           {
             echo "### Tracker database backup"
-            echo "- Uploaded \`$key\` ($(du -h data/ea.sqlite | cut -f1))"
-            echo "- Backups retained: up to $keep weekly copies"
+            echo "- Uploaded \`$key\` ($(du -h "data/ea-${day}.sqlite.gz" | cut -f1) gzip)"
+            echo "- Backups retained: up to $keep weekly compressed copies (older keys and noncurrent versions permanently removed)"
           } >> "$GITHUB_STEP_SUMMARY"

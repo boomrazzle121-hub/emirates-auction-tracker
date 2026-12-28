@@ -114,6 +114,7 @@ def build_health(store: Store, settings: Settings) -> dict[str, Any]:
         "storage": {
             "data_dir": str(settings.data_dir),
             "media_public_url": settings.media_public_url or None,
+            "media_retention_days": settings.media_retention_days,
         },
     }
     return health
@@ -291,6 +292,9 @@ def format_doctor(report: dict[str, Any]) -> str:
         f"({assets.get('downloaded_bytes', 0) / (1024 * 1024):.1f} MB), pending={assets.get('pending', 0)}, "
         f"failed={assets.get('failed', 0)}",
     ]
+    retention_days = (health.get("storage") or {}).get("media_retention_days")
+    if retention_days:
+        lines.append(f"Media retention: {retention_days} day(s) after auction end")
     for check in report.get("checks", []):
         mark = "ok" if check["ok"] else "!!"
         lines.append(f"[{mark}] {check['name']}: {check['message']}")
