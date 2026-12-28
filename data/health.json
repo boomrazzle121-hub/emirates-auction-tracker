@@ -1,0 +1,276 @@
+{
+  "schema_version": 1,
+  "app_version": "1.0.0",
+  "generated_at": "2026-12-28T21:17:07Z",
+  "status": "ok",
+  "database": {
+    "bytes": 4096,
+    "total_items": 1795,
+    "active_items": 1795,
+    "items_by_status": {
+      "active": 1795
+    },
+    "details_by_status": {
+      "ok": 8,
+      "pending": 1785,
+      "unavailable": 2
+    },
+    "observations": 1795,
+    "active_by_family": {
+      "vehicles": 1323,
+      "surplus": 103,
+      "plates_buy_now": 287,
+      "properties": 52,
+      "plates_online": 30
+    },
+    "active_by_type": [
+      {
+        "auction_type_id": 4,
+        "family": "vehicles",
+        "label": "Vehicles & Machinery",
+        "count": 1323
+      },
+      {
+        "auction_type_id": 5,
+        "family": "surplus",
+        "label": "General Items",
+        "count": 76
+      },
+      {
+        "auction_type_id": 16,
+        "family": "plates_buy_now",
+        "label": "Ras Al Khaimah Plates Buy Now",
+        "count": 65
+      },
+      {
+        "auction_type_id": 27,
+        "family": "plates_buy_now",
+        "label": "Ajman Plates Buy Now",
+        "count": 64
+      },
+      {
+        "auction_type_id": 23,
+        "family": "plates_buy_now",
+        "label": "Sharjah Plates Buy Now",
+        "count": 59
+      },
+      {
+        "auction_type_id": 18,
+        "family": "plates_buy_now",
+        "label": "Umm Al Quwain Plates Buy Now",
+        "count": 53
+      },
+      {
+        "auction_type_id": 9,
+        "family": "properties",
+        "label": "Properties",
+        "count": 52
+      },
+      {
+        "auction_type_id": 14,
+        "family": "plates_buy_now",
+        "label": "Fujairah Plates Buy Now",
+        "count": 46
+      },
+      {
+        "auction_type_id": 58,
+        "family": "plates_online",
+        "label": "UAE Plates",
+        "count": 30
+      },
+      {
+        "auction_type_id": 40,
+        "family": "surplus",
+        "label": "Jewellery & Watches",
+        "count": 22
+      },
+      {
+        "auction_type_id": 39,
+        "family": "surplus",
+        "label": "Spaces For Rent",
+        "count": 5
+      }
+    ],
+    "family_labels": {
+      "vehicles": "Vehicles & Machinery",
+      "properties": "Properties",
+      "surplus": "General Items & Special Auctions",
+      "plates_online": "Number Plates - Online",
+      "plates_buy_now": "Number Plates - Buy Now",
+      "plates_physical": "Number Plates - Physical",
+      "mobiles": "Etisalat Packages & #Tags",
+      "asset": "Emirates Skywards"
+    }
+  },
+  "assets": {
+    "downloaded_images": 0,
+    "downloaded_documents": 0,
+    "pending": 388,
+    "failed": 0,
+    "downloaded_bytes": 0,
+    "by_kind_status": [
+      {
+        "kind": "document",
+        "status": "pending",
+        "count": 17,
+        "bytes": 0
+      },
+      {
+        "kind": "image",
+        "status": "pending",
+        "count": 371,
+        "bytes": 0
+      }
+    ]
+  },
+  "last_run": {
+    "id": 1,
+    "started_at": "2026-12-28T21:16:05Z",
+    "finished_at": "2026-12-28T21:17:07Z",
+    "status": "ok",
+    "mode": "sync",
+    "exit_code": 0,
+    "prev_active": 0,
+    "active_seen": 1795,
+    "new_items": 1795,
+    "observations_added": 1795,
+    "ended_count": 0,
+    "removed_count": 0,
+    "details_ok": 8,
+    "details_unavailable": 2,
+    "details_errors": 0,
+    "assets_downloaded": 0,
+    "assets_failed": 0,
+    "bytes_downloaded": 0,
+    "errors": [],
+    "warnings": [],
+    "summary": {
+      "prev_active": 0,
+      "active_sources": [
+        {
+          "family": "vehicles",
+          "auction_type_id": 4,
+          "label": "Vehicles & Machinery",
+          "seen": 1323,
+          "total_count": 1323
+        },
+        {
+          "family": "properties",
+          "auction_type_id": 9,
+          "label": "Properties",
+          "seen": 52,
+          "total_count": 52
+        },
+        {
+          "family": "surplus",
+          "auction_type_id": 5,
+          "label": "General Items",
+          "seen": 76,
+          "total_count": 76
+        },
+        {
+          "family": "surplus",
+          "auction_type_id": 39,
+          "label": "Spaces For Rent",
+          "seen": 5,
+          "total_count": 5
+        },
+        {
+          "family": "surplus",
+          "auction_type_id": 40,
+          "label": "Jewellery & Watches",
+          "seen": 22,
+          "total_count": 22
+        },
+        {
+          "family": "plates_online",
+          "auction_type_id": 58,
+          "label": "UAE Plates",
+          "seen": 30,
+          "total_count": 30
+        },
+        {
+          "family": "plates_buy_now",
+          "auction_type_id": 14,
+          "label": "Fujairah Plates Buy Now",
+          "seen": 46,
+          "total_count": 46
+        },
+        {
+          "family": "plates_buy_now",
+          "auction_type_id": 16,
+          "label": "Ras Al Khaimah Plates Buy Now",
+          "seen": 65,
+          "total_count": 65
+        },
+        {
+          "family": "plates_buy_now",
+          "auction_type_id": 18,
+          "label": "Umm Al Quwain Plates Buy Now",
+          "seen": 53,
+          "total_count": 53
+        },
+        {
+          "family": "plates_buy_now",
+          "auction_type_id": 23,
+          "label": "Sharjah Plates Buy Now",
+          "seen": 59,
+          "total_count": 59
+        },
+        {
+          "family": "plates_buy_now",
+          "auction_type_id": 27,
+          "label": "Ajman Plates Buy Now",
+          "seen": 64,
+          "total_count": 64
+        }
+      ],
+      "problem_sources": [],
+      "counts_at_snapshot": {
+        "seen": 1795,
+        "new_items": 1795,
+        "observations_added": 1795,
+        "ended": 0,
+        "removed": 0
+      },
+      "details": {
+        "candidates": 10,
+        "ok": 8,
+        "unavailable": 2,
+        "errors": 0,
+        "limit": 10,
+        "refresh_days": 30
+      },
+      "media": {
+        "enabled": false,
+        "reason": "disabled by configuration"
+      },
+      "http_requests": 64,
+      "app_version": "1.0.0",
+      "parser_version": 1,
+      "active_by_type_after": {
+        "4": 1323,
+        "5": 76,
+        "9": 52,
+        "14": 46,
+        "16": 65,
+        "18": 53,
+        "23": 59,
+        "27": 64,
+        "39": 5,
+        "40": 22,
+        "58": 30
+      },
+      "exports": {
+        "items": 1795,
+        "active_items": 1795,
+        "price_history": 1795,
+        "assets": 388
+      }
+    }
+  },
+  "storage": {
+    "data_dir": "data",
+    "media_public_url": null
+  }
+}
