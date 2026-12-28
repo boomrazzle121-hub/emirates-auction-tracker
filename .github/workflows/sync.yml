@@ -52,6 +52,10 @@ jobs:
       EA_REQUEST_DELAY: ${{ vars.EA_REQUEST_DELAY }}
       EA_IMAGE_WIDTH: ${{ vars.EA_IMAGE_WIDTH }}
       EA_IMAGE_HEIGHT: ${{ vars.EA_IMAGE_HEIGHT }}
+      EA_OPTIMIZE_IMAGES: ${{ vars.EA_OPTIMIZE_IMAGES }}
+      EA_IMAGE_FORMAT: ${{ vars.EA_IMAGE_FORMAT }}
+      EA_IMAGE_MAX_EDGE: ${{ vars.EA_IMAGE_MAX_EDGE }}
+      EA_IMAGE_QUALITY: ${{ vars.EA_IMAGE_QUALITY }}
       S3_BUCKET: ${{ secrets.S3_BUCKET }}
       S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
       S3_REGION: ${{ secrets.S3_REGION }}
@@ -96,6 +100,11 @@ jobs:
             echo "enabled=0" >> "$GITHUB_OUTPUT"
             echo "::warning::Object storage secrets are not configured. Media downloads are disabled and SQLite will be committed to git. See README for S3/R2 setup."
           fi
+
+      - name: Install image optimizer (Pillow)
+        if: steps.storage.outputs.enabled == '1' && github.event.inputs.skip_media != 'true' && vars.EA_OPTIMIZE_IMAGES != 'false'
+        shell: bash
+        run: python -m pip install --quiet --disable-pip-version-check "pillow>=13.0,<14"
 
       - name: Restore database from object storage
         if: steps.storage.outputs.enabled == '1'

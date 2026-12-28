@@ -14,7 +14,7 @@ Each run:
 2. Records a `listing` observation only when a lot is new or its price, bid count, end time, or buy-now flag changes.
 3. Finalizes lots that disappear from a *successful* source: expired lots become `ended` (final price = last seen price, confidence `last_seen`); unexpired lots become `removed` after missing two snapshots. Sources that fail or return "no auction running" never finalize anything.
 4. Enriches a bounded number of lot detail pages per run (`__NEXT_DATA__` payload) for specs, description, full gallery, and document links.
-5. Downloads a bounded number of images and documents, deduplicated by SHA-256 and stored under `media/<aa>/<sha256>.<ext>`.
+5. Downloads a bounded number of images and documents, deduplicated by SHA-256 and stored under `media/<aa>/<sha256>.<ext>`. When Pillow is available, images are resized and re-encoded to compact WebP (or AVIF); otherwise the original file is kept.
 6. Exports CSVs and writes `health.json`, then exits with a status an automation can act on.
 
 History starts at first collection; the public site does not expose historical prices.
@@ -46,7 +46,11 @@ SQLite (`ea.sqlite`) has five tables:
 
 Detail pages move a lot's `detail_status` from `pending` to `ok`, `error` (retried up to 3 attempts), or `unavailable` (HTTP 404/410 or no lot payload; skipped until the lot disappears and comes back). Successfully fetched details are refreshed every 30 days by default.
 
-Media downloads use a soft caps per run (250 files / 250 MB by default). Pending assets get 3 attempts; failed assets are retried after a 7-day cooldown, up to 8 attempts. With `EA_IMAGE_MODE=cover`, only the first gallery image plus all documents are queued. Image URLs request `EA_IMAGE_WIDTH` x `EA_IMAGE_HEIGHT` (1280x960 by default) from the CDN.
+Media downloads use soft caps per run (250 files / 250 MB by default). Pending assets get 3 attempts; failed assets are retried after a 7-day cooldown, up to 8 attempts. With `EA_IMAGE_MODE=cover`, only the first gallery image plus all documents are queued. Image URLs request `EA_IMAGE_WIDTH` x `EA_IMAGE_HEIGHT` (1280x960 by default) from the CDN.
+
+With `EA_OPTIMIZE_IMAGES=true` (the default) and Pillow installed, JPEG/PNG/WebP images are EXIF-rotated, scaled down so the longest edge is at most `EA_IMAGE_MAX_EDGE` (960 by default), and saved as WebP at `EA_IMAGE_QUALITY` (78) or AVIF if `EA_IMAGE_FORMAT=avif` (use quality around 55). The optimized file replaces the downloaded one only if it is smaller; animated GIF/WebP, SVG, HEIC, and any image Pillow cannot decode are stored unchanged. The original CDN URL stays in `assets.source_url`. The GitHub workflow installs Pillow automatically; for local runs, `pip install pillow` enables the same behavior, and without it images are stored as downloaded.
+
+Measured on live listings: a 1280x960 CDN JPEG averages roughly 70–150 KB, while the stored WebP at 960 px averaged about 30–37 KB per vehicle image (about 60% smaller) at visually equivalent quality; AVIF at quality 55 was about 25–30% smaller than WebP.
 
 ### Outputs
 
@@ -60,15 +64,16 @@ Under the data directory (default `data/`):
 | `exports/price_history.csv` | Every observation, joined with lot title/url fields |
 | `exports/assets.csv` | Every image/document with status, SHA-256, `stored_path`, and `public_url` (when `EA_MEDIA_PUBLIC_URL` is set) |
 | `health.json` | Last run, counts, media stats, errors/warnings — safe to read without the database |
-| `media/<aa>/<sha256>.<ext>` | Content-addressed images and documents |
+| `media/<aa>/<sha256>.<ext>` | Content-addressed images (`.webp`/`.avif` when optimized, otherwise original) and documents |
 
 `python -m ea_tracker doctor` exits `0` when healthy, `2` when degraded (stale, last run degraded, no active items), and `1` when failed.
 
 ## Quick start (local)
 
-Requires Python 3.11 or newer (CI uses 3.12). No packages to install.
+Requires Python 3.11 or newer (CI uses 3.12). No packages are required. Installing `pillow` is optional and enables WebP/AVIF image optimization; the GitHub workflow installs it for you.
 
 ```bash
+pip install pillow   # optional: shrink stored images to WebP/AVIF
 python -m ea_tracker sync --data-dir data
 python -m ea_tracker doctor --data-dir data
 python -m ea_tracker export --data-dir data
@@ -99,7 +104,7 @@ python -m ea_tracker doctor --repo owner/repo --branch main --max-age-hours 8
 python -m ea_tracker doctor --git-dir C:\path\to\repo --branch main --max-age-hours 8
 ```
 
-Environment variables: `EA_DATA_DIR`, `EA_CONTACT`, `EA_REQUEST_DELAY`, `EA_TIMEOUT`, `EA_MAX_RETRIES`, `EA_IMAGE_WIDTH`, `EA_IMAGE_HEIGHT`, `EA_MEDIA_ENABLED`, `EA_IMAGE_MODE`, `EA_MEDIA_PUBLIC_URL`, plus `EA_LIMIT_DETAILS`, `EA_REFRESH_DETAILS_DAYS`, `EA_MAX_MEDIA_FILES`, `EA_MAX_MEDIA_MB`, and `EA_MAX_AGE_HOURS` as defaults for the matching options.
+Environment variables: `EA_DATA_DIR`, `EA_CONTACT`, `EA_REQUEST_DELAY`, `EA_TIMEOUT`, `EA_MAX_RETRIES`, `EA_IMAGE_WIDTH`, `EA_IMAGE_HEIGHT`, `EA_MEDIA_ENABLED`, `EA_IMAGE_MODE`, `EA_MEDIA_PUBLIC_URL`, `EA_OPTIMIZE_IMAGES`, `EA_IMAGE_FORMAT`, `EA_IMAGE_MAX_EDGE`, `EA_IMAGE_QUALITY`, plus `EA_LIMIT_DETAILS`, `EA_REFRESH_DETAILS_DAYS`, `EA_MAX_MEDIA_FILES`, `EA_MAX_MEDIA_MB`, and `EA_MAX_AGE_HOURS` as defaults for the matching options.
 
 A first live run from a clean directory found about 1,800 active lots across 11 active auction types (1,324 vehicles, 104 general items, 287 buy-now plates, 52 properties, 30 online plates) in roughly 20 seconds of listing requests. Detail and media backlogs then drain at the per-run budgets.
 
@@ -155,6 +160,10 @@ Variables:
 | `EA_MEDIA_PUBLIC_URL` | empty | Public bucket base URL for `public_url` in exports |
 | `EA_REQUEST_DELAY` | `0.2` | Seconds between HTTP requests |
 | `EA_IMAGE_WIDTH`, `EA_IMAGE_HEIGHT` | `1280`, `960` | Requested CDN image size |
+| `EA_OPTIMIZE_IMAGES` | `true` | Re-encode images with Pillow (workflow installs it) |
+| `EA_IMAGE_FORMAT` | `webp` | `webp` (widely supported) or `avif` (smaller) |
+| `EA_IMAGE_MAX_EDGE` | `960` | Longest stored edge in pixels; `0` keeps dimensions |
+| `EA_IMAGE_QUALITY` | `78` | Encoder quality 1–100 (try `55` with AVIF) |
 | `EA_LIMIT_DETAILS` | `250` | Detail pages per scheduled run |
 | `EA_REFRESH_DETAILS_DAYS` | `30` | Detail refresh age |
 | `EA_MAX_MEDIA_FILES` | `250` | Media files per scheduled run |
@@ -205,17 +214,28 @@ If a media object is ever lost from the bucket, set the matching `assets` rows b
 
 ### Storage growth and cost controls
 
-Media is the only real cost driver. A typical gallery has several images; at 1280x960 a JPEG is often ~60–150 KB, while documents can be a few hundred KB to several MB. With ~1,800 active lots and full galleries, the first pass can run into the low gigabytes, and every new lot adds more.
+Media is the only real cost driver. Galleries can be large: sampled vehicle lots carried 36–42 images each, so a full pass over ~1,300 vehicles is around 50,000 images before properties, surplus items, plates, and PDFs.
+
+With the default WebP optimization (longest edge 960, quality 78), stored vehicle images measured 23–37 KB each in a live run. Rough budget for the ~1,800 lots active on a given day:
+
+| Scope | Images | Documents | Typical first-pass total |
+| --- | --- | --- | --- |
+| All galleries + documents (WebP 960) | ~1.6–2 GB | ~0.5–1 GB | ~2–3 GB |
+| Cover image only + documents | ~50–60 MB | ~0.5–1 GB | ~0.6–1 GB |
+
+Every new lot adds to that, and nothing is deleted automatically; how fast it grows depends on how many lots turn over and how many PDFs each carries.
 
 Knobs, roughly in order of impact:
 
-1. `EA_IMAGE_MODE=cover` — one image per lot plus documents (often cuts image volume by 5–10x).
-2. `EA_IMAGE_WIDTH` / `EA_IMAGE_HEIGHT` — smaller renditions, e.g. `960` x `720`.
-3. `EA_MAX_MEDIA_FILES` and `EA_MAX_MEDIA_MB` — slow the drain or cap per-run spend.
-4. Sync cadence in `sync.yml` — fewer runs per day means slower detail/media catch-up but the same listing coverage as long as runs stay under a few hours.
-5. Bucket lifecycle rules only if you deliberately want to discard old media; the tracker does not prune media on its own.
+1. `EA_IMAGE_MODE=cover` — only the cover image per lot plus all documents; the biggest saving if you do not need every gallery photo.
+2. `EA_IMAGE_FORMAT=avif` (with `EA_IMAGE_QUALITY=55`) — roughly 25–30% smaller than WebP; supported by current browsers.
+3. `EA_IMAGE_WIDTH` / `EA_IMAGE_HEIGHT` — smaller CDN renditions (e.g. `800` x `600`) feed a smaller image into the optimizer too; `EA_IMAGE_MAX_EDGE=800` also caps stored size.
+4. `EA_IMAGE_QUALITY` — lower it (for example 70) if you want smaller files at some quality cost.
+5. `EA_MAX_MEDIA_FILES` and `EA_MAX_MEDIA_MB` — slow the drain or cap per-run spend.
+6. Sync cadence in `sync.yml` — fewer runs per day slows detail/media catch-up but keeps listing coverage as long as runs stay under a few hours.
+7. Bucket lifecycle rules only if you deliberately want to discard old media; the tracker does not prune media on its own.
 
-Cloudflare R2 and Backblaze B2 both have free tiers in the 10 GB range with cheap storage beyond that, and R2 has no egress fees. GitHub Actions is free for public repositories.
+Cloudflare R2 and Backblaze B2 both have free tiers in the 10 GB range, and overflow is inexpensive (R2 is about $0.015/GB-month, B2 about $0.006/GB-month; R2 has no egress fees). GitHub Actions is free for public repositories. Documents (PDFs) are stored as-is and are not optimized, so in cover mode they become the main growth item.
 
 ### Anomaly protection
 
@@ -237,8 +257,8 @@ No setup like this is "set and forget", but this one is built so failures are vi
 - **Emirates Auction changes are the main risk.** The API endpoints, `__NEXT_DATA__` page payload, CDN URL templates, or access rules can change at any time, and permission to access the site is not something this project controls. Listing breakage shows up as a failed/degraded run within hours; a detail-page format change shows up as detail errors while listing history keeps flowing. Fixes are normally localized to `sources.py` or `parsers.py` and covered by the fixture tests.
 - **GitHub may pause the schedule.** In public repositories, GitHub can disable scheduled workflows after 60 days without repository activity. This workflow pushes a commit every run, which normally keeps the repository active, but the rule is applied automatically and not fully documented. If a check-in reports that the tracker is stale, open the Actions tab: a "workflow was disabled" banner has a one-click **Enable workflow** button (or `gh workflow enable sync.yml`). Running the workflow manually also clears it.
 - **GitHub cron is best effort.** Runs can be delayed at busy times, which the 8-hour freshness check tolerates. If runs stop entirely, the OpenCode automation (or GitHub's failed-workflow email) is your alert; nothing in the database is lost by a missed run.
-- **Storage grows with new lots.** Each new lot adds its media; old media is never deleted. Weekly backups, bucket versioning, and the weekly `backup.yml` run protect the database, and the bucket's lifecycle/versioning settings are the place to cap cost. If you want to stay inside free tiers indefinitely, `EA_IMAGE_MODE=cover` plus a smaller image size is the safest choice.
-- **Keep the code boring.** There are no pip dependencies to rot, Python is pinned to 3.12 in CI, and the SQLite schema has a version number for future migrations. Pinning `actions/checkout` and `actions/setup-python` to newer major versions is the only routine maintenance, and even those only matter if GitHub retires an old runner image.
+- **Storage grows with new lots.** Each new lot adds its media; old media is never deleted, though identical images are deduplicated by SHA-256. Images are optimized to WebP by default (see [Storage growth and cost controls](#storage-growth-and-cost-controls)); if you want the smallest footprint, set `EA_IMAGE_MODE=cover` or `EA_IMAGE_FORMAT=avif`. Weekly backups, bucket versioning, and `backup.yml` protect the database; bucket lifecycle rules are the place to cap cost.
+- **Keep the code boring.** The tracker itself still has no required pip packages (Pillow is used only when present, and the workflow pins it to `13.x`), Python is pinned to 3.12 in CI, and the SQLite schema has a version number for future migrations. Updating the two GitHub action versions in the workflows is the only routine maintenance.
 
 ## Monitoring with OpenCode
 
@@ -255,7 +275,7 @@ No setup like this is "set and forget", but this one is built so failures are vi
 python -m unittest discover -s tests -v
 ```
 
-The suite covers normalization, real fixture pages for vehicle/property/surplus/online-plate/buy-now-plate details, listing sources and pagination, store history/finalization, media validation, health evaluation, and remote health lookups. Fixtures live in `tests/fixtures/`; no network access is needed for tests.
+The suite covers normalization, real fixture pages for vehicle/property/surplus/online-plate/buy-now-plate details, listing sources and pagination, store history/finalization, media validation, image optimization, health evaluation, and remote health lookups. Image optimization tests run when Pillow is importable and are skipped otherwise. Fixtures live in `tests/fixtures/`; no network access is needed for tests.
 
 ## Project layout
 
@@ -268,6 +288,7 @@ ea_tracker/
   normalize.py  shared parsing/formatting helpers
   store.py      SQLite schema, upserts, history, finalization, asset queue
   media.py      bounded, validated, content-addressed downloads
+  images.py     optional WebP/AVIF optimization with Pillow (falls back cleanly)
   exports.py    CSV exports
   health.py     health snapshot, doctor evaluation, remote health lookup
   sync.py       one complete run

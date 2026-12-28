@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 
 from .config import WEB_BASE, Settings
+from .images import optimize_image
 from .models import MediaStats
 from .net import HttpClient
 from .normalize import utc_now_iso
@@ -165,6 +166,18 @@ def download_pending(
             continue
         ext = ext_or_error or "bin"
         body = resp.body
+        if kind == "image" and settings.optimize_images:
+            optimized = optimize_image(
+                body,
+                content_type,
+                fmt=settings.image_format,
+                max_edge=settings.image_max_edge,
+                quality=settings.image_quality,
+            )
+            if optimized is not None:
+                body = optimized.body
+                content_type = optimized.content_type
+                ext = optimized.ext
         sha = hashlib.sha256(body).hexdigest()
         rel_path = f"media/{sha[:2]}/{sha}.{ext}"
         dest = settings.data_dir / rel_path

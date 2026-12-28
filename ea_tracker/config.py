@@ -61,6 +61,10 @@ class Settings:
     media_enabled: bool = True
     image_mode: str = "all"  # "all" or "cover"
     media_public_url: str = ""
+    optimize_images: bool = True
+    image_format: str = "webp"  # "webp" or "avif" (needs Pillow)
+    image_max_edge: int = 960  # longest stored edge in pixels; 0 = keep dimensions
+    image_quality: int = 78  # 1-100; AVIF looks good around 50-60
 
     @property
     def db_path(self) -> Path:
@@ -94,6 +98,9 @@ class Settings:
         image_mode = (env.get("EA_IMAGE_MODE", "all") or "all").strip().lower()
         if image_mode not in ("all", "cover"):
             image_mode = "all"
+        image_format = (env.get("EA_IMAGE_FORMAT", "webp") or "webp").strip().lower()
+        if image_format not in ("webp", "avif"):
+            image_format = "webp"
         return cls(
             data_dir=Path(raw_dir),
             contact=(env.get("EA_CONTACT", "") or "").strip(),
@@ -105,6 +112,10 @@ class Settings:
             media_enabled=_env_bool(env, "EA_MEDIA_ENABLED", True),
             image_mode=image_mode,
             media_public_url=(env.get("EA_MEDIA_PUBLIC_URL", "") or "").rstrip("/"),
+            optimize_images=_env_bool(env, "EA_OPTIMIZE_IMAGES", True),
+            image_format=image_format,
+            image_max_edge=max(0, _env_int(env, "EA_IMAGE_MAX_EDGE", 960)),
+            image_quality=min(100, max(1, _env_int(env, "EA_IMAGE_QUALITY", 78))),
         )
 
     def with_overrides(self, **kwargs) -> "Settings":
@@ -119,6 +130,10 @@ class Settings:
             "media_enabled": self.media_enabled,
             "image_mode": self.image_mode,
             "media_public_url": self.media_public_url,
+            "optimize_images": self.optimize_images,
+            "image_format": self.image_format,
+            "image_max_edge": self.image_max_edge,
+            "image_quality": self.image_quality,
         }
         for key, value in kwargs.items():
             if value is not None:
