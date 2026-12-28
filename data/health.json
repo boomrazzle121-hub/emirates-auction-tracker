@@ -1,27 +1,28 @@
 {
   "schema_version": 1,
   "app_version": "1.0.0",
-  "generated_at": "2026-12-28T21:52:56Z",
+  "generated_at": "2026-12-28T23:09:14Z",
   "status": "ok",
   "database": {
-    "bytes": 1781760,
-    "total_items": 1795,
-    "active_items": 1789,
+    "bytes": 8384512,
+    "total_items": 1804,
+    "active_items": 1788,
     "items_by_status": {
-      "active": 1789,
-      "ended": 4,
-      "removed": 2
+      "active": 1788,
+      "ended": 13,
+      "removed": 3
     },
     "details_by_status": {
-      "ok": 16,
-      "pending": 1777,
+      "ok": 266,
+      "pending": 1210,
+      "skipped": 326,
       "unavailable": 2
     },
-    "observations": 1865,
+    "observations": 1939,
     "active_by_family": {
       "vehicles": 1319,
       "surplus": 103,
-      "plates_buy_now": 285,
+      "plates_buy_now": 284,
       "properties": 52,
       "plates_online": 30
     },
@@ -54,7 +55,7 @@
         "auction_type_id": 23,
         "family": "plates_buy_now",
         "label": "Sharjah Plates Buy Now",
-        "count": 59
+        "count": 58
       },
       {
         "auction_type_id": 18,
@@ -105,55 +106,60 @@
     }
   },
   "assets": {
-    "downloaded_images": 17,
-    "downloaded_documents": 23,
-    "pending": 579,
+    "downloaded_images": 613,
+    "downloaded_documents": 227,
+    "pending": 9224,
     "failed": 0,
-    "downloaded_bytes": 16694747,
+    "downloaded_bytes": 101608895,
     "by_kind_status": [
       {
         "kind": "document",
         "status": "downloaded",
-        "count": 23,
-        "bytes": 15874621
+        "count": 227,
+        "bytes": 84638901
       },
       {
         "kind": "image",
         "status": "downloaded",
-        "count": 17,
-        "bytes": 820126
+        "count": 613,
+        "bytes": 16969994
       },
       {
         "kind": "image",
         "status": "pending",
-        "count": 579,
+        "count": 9224,
         "bytes": 0
       }
     ]
   },
+  "property_reopen": {
+    "episodes": 9,
+    "open": 9,
+    "reopened": 0
+  },
   "last_run": {
-    "id": 4,
-    "started_at": "2026-12-28T21:52:04Z",
-    "finished_at": "2026-12-28T21:52:56Z",
+    "id": 5,
+    "started_at": "2026-12-28T23:00:43Z",
+    "finished_at": "2026-12-28T23:09:14Z",
     "status": "ok",
     "mode": "sync",
     "exit_code": 0,
-    "prev_active": 1790,
+    "prev_active": 1789,
     "active_seen": 1788,
     "new_items": 0,
-    "observations_added": 30,
+    "observations_added": 65,
     "ended_count": 0,
     "removed_count": 1,
-    "details_ok": 1,
+    "details_ok": 250,
     "details_unavailable": 0,
     "details_errors": 0,
-    "assets_downloaded": 10,
+    "assets_downloaded": 800,
     "assets_failed": 0,
-    "bytes_downloaded": 602629,
+    "bytes_downloaded": 84914148,
     "errors": [],
     "warnings": [],
     "summary": {
-      "prev_active": 1790,
+      "prev_active": 1789,
       "active_sources": [
         {
           "family": "vehicles",
@@ -237,23 +243,38 @@
       "counts_at_snapshot": {
         "seen": 1788,
         "new_items": 0,
-        "observations_added": 30,
+        "observations_added": 65,
         "ended": 0,
-        "removed": 1
+        "removed": 1,
+        "extended": 0,
+        "reopened": 0
+      },
+      "property_reopen": {
+        "status": "ok",
+        "listed": 9,
+        "new_episodes": 9,
+        "closed": {
+          "reopened": 0,
+          "expired": 0,
+          "gone": 0
+        },
+        "episodes_total": 9,
+        "episodes_open": 9,
+        "reopened_total": 0
       },
       "details": {
-        "candidates": 1,
-        "ok": 1,
+        "candidates": 250,
+        "ok": 250,
         "unavailable": 0,
         "errors": 0,
-        "limit": 1,
+        "limit": 250,
         "refresh_days": 30
       },
       "retention": {
         "retention_days": 5,
         "skipped_reason": null,
-        "expired_items": 0,
-        "dropped_unfinished_assets": 77,
+        "expired_items": 8,
+        "dropped_unfinished_assets": 0,
         "deleted_objects": 0,
         "freed_bytes": 0,
         "kept_shared_objects": 0,
@@ -267,15 +288,24 @@
       "media": {
         "enabled": true,
         "image_mode": "all",
-        "attempted": 10,
-        "downloaded": 10,
+        "image_format": "avif",
+        "image_quality": 50,
+        "image_max_edge": 960,
+        "skip_image_families": [
+          "plates_buy_now",
+          "plates_online",
+          "plates_physical"
+        ],
+        "images_skipped_by_policy": 0,
+        "attempted": 800,
+        "downloaded": 800,
         "failed": 0,
-        "bytes_downloaded": 602629,
+        "bytes_downloaded": 84914148,
         "budget_reached": true,
-        "max_files": 10,
-        "max_mb": 25
+        "max_files": 800,
+        "max_mb": 250
       },
-      "http_requests": 64,
+      "http_requests": 1095,
       "app_version": "1.0.0",
       "parser_version": 1,
       "active_by_type_after": {
@@ -285,23 +315,32 @@
         "14": 45,
         "16": 65,
         "18": 53,
-        "23": 59,
+        "23": 58,
         "27": 63,
         "39": 5,
         "40": 22,
         "58": 30
       },
       "exports": {
-        "items": 1795,
-        "active_items": 1789,
-        "price_history": 1865,
-        "assets": 619
+        "items": 1804,
+        "active_items": 1788,
+        "price_history": 1939,
+        "assets": 10064,
+        "reopen_properties": 9
       }
     }
   },
   "storage": {
     "data_dir": "data",
     "media_public_url": null,
-    "media_retention_days": 5
+    "media_retention_days": 5,
+    "image_format": "avif",
+    "image_quality": 50,
+    "image_max_edge": 960,
+    "skip_image_families": [
+      "plates_buy_now",
+      "plates_online",
+      "plates_physical"
+    ]
   }
 }
