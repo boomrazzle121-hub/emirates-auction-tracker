@@ -1,0 +1,157 @@
+import unittest
+
+from ea_tracker.config import SOURCE_BY_TYPE, SOURCE_SPECS, SourceSpec
+from ea_tracker.net import HttpResponse
+from ea_tracker.sources import build_payload, fetch_source, normalize_listing_item
+
+
+def _response(payload, status=200):
+    import json
+
+    return HttpResponse(
+        status=status,
+        url="https://example.test",
+        headers={"content-type": "application/json"},
+        body=json.dumps(payload).encode("utf-8") if payload is not None else b"",
+    )
+
+
+class FakeHttp:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    def post_json(self, url, payload, **kwargs):
+        self.calls.append((url, payload))
+        return self.responses.pop(0)
+
+
+class SourceTests(unittest.TestCase):
+    def test_payloads_carry_auction_type(self):
+        p = build_payload("vehicles", 4, 0)
+        self.assertEqual(p["VehicleFilterRequest"]["AuctionTypeId"], 4)
+        self.assertEqual(p["PageSize"], 120)
+        p = build_payload("surplus", 40, 2)
+        self.assertEqual(p["SurplusFilterRequest"]["AuctionTypeId"], 40)
+        self.assertEqual(p["PageIndex"], 2)
+        p = build_payload("plates", 58, 0)
+        self.assertEqual(p["PlateFilterRequest"]["AuctionTypeId"], 58)
+        p = build_payload("properties", 9, 0)
+        self.assertIn("PropertyFilterRequest", p)
+
+    def test_source_catalog_covers_current_public_families(self):
+        counts = {}
+        for spec in SOURCE_SPECS:
+            counts[spec.family] = counts.get(spec.family, 0) + 1
+        self.assertEqual(counts["vehicles"], 4)
+        self.assertEqual(counts["properties"], 1)
+        self.assertEqual(counts["plates_online"], 9)
+        self.assertGreaterEqual(counts["surplus"], 10)
+        self.assertIn(58, SOURCE_BY_TYPE)
+
+    def test_normalize_plate_listing(self):
+        spec = SOURCE_BY_TYPE[58]
+        raw = {
+            "Id": 677764,
+            "PlateNumber": 2299,
+            "PlateCode": "D",
+            "PlatePattern": "XXYY",
+            "EventTitle": "Plate Auction2299",
+            "CurrentPriceStr": "15,100",
+            "Bids": 7,
+            "EndDate": "2027-01-04T20:30:00",
+            "MinIncrement": 100,
+            "Currency": "AED",
+            "SharingLink": "\nhttps://www.emiratesauction.com/auctions/plates/online/677764/58",
+            "cdnSuffixShortPlate": "ajmns",
+        }
+        item = normalize_listing_item(raw, spec)
+        self.assertIsNotNone(item)
+        self.assertEqual(item.lot_id, "677764")
+        self.assertEqual(item.current_price, 15100)
+        self.assertEqual(item.bids, 7)
+        self.assertEqual(item.ends_at, "2027-01-04T16:30:00Z")
+        self.assertEqual(item.url, "https://www.emiratesauction.com/auctions/plates/online/677764/58")
+        self.assertEqual(item.main_image_url, "https://cdn.emiratesauction.com/PLATES/ajmns/300/D/2299.png")
+        self.assertFalse(item.is_buy_now)
+
+    def test_normalize_property_and_buy_now(self):
+        prop = normalize_listing_item(
+            {
+                "Id": 23467,
+                "Lot": 23467,
+                "Title": "Residential / Commercial BLDG",
+                "CurrentPriceStr": "101,912,036",
+                "Bids": 0,
+                "EndDate": "2026-12-29T17:00:00",
+                "EmirateName": "Dubai",
+                "Address": "AL Twar Fifth  ",
+                "AreaInFoot": "39200",
+                "SharingLink": "https://www.emiratesauction.com/auctions/properties/23467/9",
+            },
+            SOURCE_BY_TYPE[9],
+        )
+        self.assertEqual(prop.lot_id, "23467")
+        self.assertEqual(prop.emirate, "Dubai")
+        self.assertEqual(prop.area_sqft, 39200.0)
+        self.assertEqual(prop.ends_at, "2026-12-29T13:00:00Z")
+
+        bn = normalize_listing_item(
+            {
+                "Id": 273525,
+                "PlateNumber": 69909,
+                "PlateCode": "H",
+                "CurrentPriceStr": "7,400",
+                "IsExpired": True,
+                "cdnSuffixShortPlate": "fujns",
+                "SharingLink": "https://www.emiratesauction.com/auctions/plates/buy-now/273525/14",
+            },
+            SOURCE_BY_TYPE[14],
+        )
+        self.assertTrue(bn.is_buy_now)
+        self.assertIsNone(bn.ends_at)
+        self.assertIsNone(bn.bids)
+        self.assertIn("buy-now/273525/14", bn.url)
+        self.assertEqual(bn.title, "Plate H 69909")
+
+    def test_pagination_dedup_and_stop(self):
+        spec = SOURCE_BY_TYPE[4]
+        page1 = {
+            "Data": [
+                {"Id": 1, "Title": "A", "CurrentPriceStr": "100", "Bids": 0, "EndDate": "2027-01-01T00:00:00"},
+                {"Id": 2, "Title": "B", "CurrentPriceStr": "200", "Bids": 1, "EndDate": "2027-01-01T00:00:00"},
+            ],
+            "TotalCount": 4,
+        }
+        page2 = {
+            "Data": [
+                {"Id": 2, "Title": "B", "CurrentPriceStr": "200", "Bids": 1, "EndDate": "2027-01-01T00:00:00"},
+                {"Id": 3, "Title": "C", "CurrentPriceStr": "300", "Bids": 2, "EndDate": "2027-01-01T00:00:00"},
+                {"Id": 4, "Title": "D", "CurrentPriceStr": "400", "Bids": 3, "EndDate": "2027-01-01T00:00:00"},
+            ],
+            "TotalCount": 4,
+        }
+        http = FakeHttp([_response(page1), _response(page2)])
+        out = fetch_source(http, spec, page_size=2)
+        self.assertEqual(out.status, "ok")
+        self.assertEqual([i.lot_id for i in out.items], ["1", "2", "3", "4"])
+        self.assertEqual(out.total_count, 4)
+        self.assertEqual(len(http.calls), 2)
+        self.assertEqual(http.calls[1][1]["PageIndex"], 1)
+
+    def test_inactive_auth_and_failure_statuses(self):
+        spec = SOURCE_BY_TYPE[58]
+        out = fetch_source(FakeHttp([_response(None, 204)]), spec)
+        self.assertEqual(out.status, "inactive")
+        out = fetch_source(FakeHttp([_response({"Title": "Currently no auction running", "Code": 212}, 400)]), spec)
+        self.assertEqual(out.status, "inactive")
+        out = fetch_source(FakeHttp([_response(None, 401)]), spec)
+        self.assertEqual(out.status, "auth_denied")
+        out = fetch_source(FakeHttp([_response(None, 503)]), spec)
+        self.assertEqual(out.status, "failed")
+        out = fetch_source(FakeHttp([_response({"unexpected": True}, 200)]), spec)
+        self.assertEqual(out.status, "failed")
+
+
+if __name__ == "__main__":
+    unittest.main()

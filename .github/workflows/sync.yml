@@ -1,0 +1,235 @@
+name: Sync Emirates Auction
+
+on:
+  schedule:
+    # Every 2 hours at :17 UTC. Off the top of the hour to reduce scheduler delays.
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      limit_details:
+        description: "Max detail pages this run (0 = unlimited)"
+        type: string
+        default: "250"
+      refresh_details_days:
+        description: "Re-fetch active lot details older than this many days (0 = never)"
+        type: string
+        default: "30"
+      max_media_files:
+        description: "Max media files this run (0 = unlimited)"
+        type: string
+        default: "250"
+      max_media_mb:
+        description: "Soft media byte budget in MB this run (0 = unlimited)"
+        type: string
+        default: "250"
+      image_mode:
+        description: "Media scope: all gallery images, or cover image + documents only"
+        type: choice
+        options:
+          - all
+          - cover
+        default: all
+      skip_media:
+        description: "Skip media downloads for this run"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ea-tracker-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PYTHONUNBUFFERED: "1"
+      EA_CONTACT: ${{ vars.EA_CONTACT }}
+      EA_MEDIA_PUBLIC_URL: ${{ vars.EA_MEDIA_PUBLIC_URL }}
+      EA_REQUEST_DELAY: ${{ vars.EA_REQUEST_DELAY }}
+      EA_IMAGE_WIDTH: ${{ vars.EA_IMAGE_WIDTH }}
+      EA_IMAGE_HEIGHT: ${{ vars.EA_IMAGE_HEIGHT }}
+      S3_BUCKET: ${{ secrets.S3_BUCKET }}
+      S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+      S3_REGION: ${{ secrets.S3_REGION }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ secrets.S3_REGION || 'auto' }}
+      AWS_REGION: ${{ secrets.S3_REGION || 'auto' }}
+      AWS_EC2_METADATA_DISABLED: "true"
+      # S3-compatible providers (R2, B2) do not all support the newest default
+      # checksum behavior of AWS CLI v2; only send checksums when required.
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Configure state storage
+        id: storage
+        shell: bash
+        run: |
+          if [ -n "$S3_BUCKET" ]; then
+            if [ -z "$S3_ENDPOINT" ]; then
+              echo "S3_BUCKET is set but S3_ENDPOINT is missing." >&2
+              exit 1
+            fi
+            if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
+              echo "S3_BUCKET is set but S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY are missing." >&2
+              exit 1
+            fi
+            if ! command -v aws >/dev/null 2>&1; then
+              echo "AWS CLI is not available on this runner; cannot use object storage." >&2
+              exit 1
+            fi
+            echo "enabled=1" >> "$GITHUB_OUTPUT"
+            echo "Object storage configured (bucket=$S3_BUCKET)."
+          else
+            echo "enabled=0" >> "$GITHUB_OUTPUT"
+            echo "::warning::Object storage secrets are not configured. Media downloads are disabled and SQLite will be committed to git. See README for S3/R2 setup."
+          fi
+
+      - name: Restore database from object storage
+        if: steps.storage.outputs.enabled == '1'
+        shell: bash
+        run: |
+          mkdir -p data
+          set +e
+          aws s3api head-object \
+            --bucket "$S3_BUCKET" \
+            --key state/ea.sqlite \
+            --endpoint-url "$S3_ENDPOINT" > /tmp/ea-head.out 2>&1
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
+            echo "Restoring state/ea.sqlite from object storage."
+            aws s3 cp "s3://$S3_BUCKET/state/ea.sqlite" data/ea.sqlite \
+              --endpoint-url "$S3_ENDPOINT" --only-show-errors
+          elif grep -qiE '404|Not Found|NoSuchKey|NotFound' /tmp/ea-head.out; then
+            if [ -s data/ea.sqlite ]; then
+              echo "No state in object storage yet; seeding it from the git-tracked data/ea.sqlite."
+            else
+              echo "No existing state/ea.sqlite yet; starting a fresh database."
+            fi
+          else
+            echo "Could not check object storage state:" >&2
+            cat /tmp/ea-head.out >&2
+            exit "$rc"
+          fi
+          rm -f data/ea.sqlite-wal data/ea.sqlite-shm
+
+      - name: Run sync
+        id: sync
+        shell: bash
+        env:
+          STORAGE_ENABLED: ${{ steps.storage.outputs.enabled }}
+          # Manual runs use the dispatch form; scheduled runs use repository
+          # variables, then these built-in defaults.
+          LIMIT_DETAILS: ${{ github.event.inputs.limit_details || vars.EA_LIMIT_DETAILS || '250' }}
+          REFRESH_DAYS: ${{ github.event.inputs.refresh_details_days || vars.EA_REFRESH_DETAILS_DAYS || '30' }}
+          MAX_MEDIA_FILES: ${{ github.event.inputs.max_media_files || vars.EA_MAX_MEDIA_FILES || '250' }}
+          MAX_MEDIA_MB: ${{ github.event.inputs.max_media_mb || vars.EA_MAX_MEDIA_MB || '250' }}
+          IMAGE_MODE: ${{ github.event.inputs.image_mode || vars.EA_IMAGE_MODE || 'all' }}
+          SKIP_MEDIA: ${{ github.event.inputs.skip_media || 'false' }}
+        run: |
+          args=(
+            sync
+            --data-dir data
+            --limit-details "$LIMIT_DETAILS"
+            --refresh-details-days "$REFRESH_DAYS"
+            --max-media-files "$MAX_MEDIA_FILES"
+            --max-media-mb "$MAX_MEDIA_MB"
+            --image-mode "$IMAGE_MODE"
+          )
+          if [ "$STORAGE_ENABLED" != "1" ] || [ "$SKIP_MEDIA" = "true" ]; then
+            args+=(--no-media)
+          fi
+          set +e
+          python -m ea_tracker "${args[@]}"
+          code=$?
+          set -e
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Upload media and database to object storage
+        if: always() && steps.storage.outputs.enabled == '1' && steps.sync.outputs.exit_code != ''
+        shell: bash
+        run: |
+          # Media first, then the database that references it. This avoids a DB
+          # pointing at files that never reached the bucket.
+          if [ -d data/media ]; then
+            aws s3 sync data/media "s3://$S3_BUCKET/media" \
+              --endpoint-url "$S3_ENDPOINT" --only-show-errors
+          fi
+          if [ -f data/ea.sqlite ]; then
+            aws s3 cp data/ea.sqlite "s3://$S3_BUCKET/state/ea.sqlite" \
+              --endpoint-url "$S3_ENDPOINT" --only-show-errors
+          fi
+
+      - name: Commit exports and health
+        if: always() && steps.sync.outputs.exit_code != ''
+        shell: bash
+        env:
+          STORAGE_ENABLED: ${{ steps.storage.outputs.enabled }}
+        run: |
+          git config user.name "ea-tracker[bot]"
+          git config user.email "ea-tracker[bot]@users.noreply.github.com"
+          candidates=(data/exports data/health.json)
+          if [ "$STORAGE_ENABLED" != "1" ]; then
+            candidates+=(data/ea.sqlite)
+          fi
+          existing=()
+          for p in "${candidates[@]}"; do
+            if [ -e "$p" ]; then
+              existing+=("$p")
+            fi
+          done
+          if [ "${#existing[@]}" -eq 0 ]; then
+            echo "No data outputs to commit."
+            exit 0
+          fi
+          git add -f "${existing[@]}"
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(data): sync $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
+          for attempt in 1 2 3; do
+            if git pull --rebase --autostash origin "$GITHUB_REF_NAME"; then
+              if git push origin "HEAD:$GITHUB_REF_NAME"; then
+                exit 0
+              fi
+            else
+              git rebase --abort 2>/dev/null || true
+            fi
+            echo "Push attempt $attempt failed; retrying in 5s..."
+            sleep 5
+          done
+          echo "Could not push data outputs after 3 attempts." >&2
+          exit 1
+
+      - name: Add health summary
+        if: always() && steps.sync.outputs.exit_code != ''
+        shell: bash
+        run: |
+          {
+            echo "### Emirates Auction tracker"
+            echo '```'
+            python -m ea_tracker doctor --data-dir data --max-age-hours 24 2>&1 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Propagate sync failure
+        if: always() && steps.sync.outputs.exit_code != '' && steps.sync.outputs.exit_code != '0'
+        shell: bash
+        run: |
+          echo "Sync exited with code ${{ steps.sync.outputs.exit_code }}. Data that was fetched has been saved; check the log and data/health.json." >&2
+          exit 1

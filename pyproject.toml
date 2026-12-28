@@ -1,0 +1,9 @@
+[project]
+name = "emirates-auction-tracker"
+version = "1.0.0"
+description = "Lightweight, dependency-free Emirates Auction price history, image, and document tracker"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+ea-tracker = "ea_tracker.cli:main"

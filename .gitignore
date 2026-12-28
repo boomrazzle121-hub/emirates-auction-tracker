@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Local runtime state
+.env
+data/ea.sqlite
+data/ea.sqlite-wal
+data/ea.sqlite-shm
+data/media/
+data/exports/*.tmp
+data/health.json.tmp
+data-dev/
+
+# OS / editors
+.DS_Store
+Thumbs.db

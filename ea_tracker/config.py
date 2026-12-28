@@ -1,0 +1,278 @@
+"""Static configuration and runtime settings."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Mapping
+
+APP_VERSION = "1.0.0"
+SCHEMA_VERSION = 1
+PARSER_VERSION = 1
+
+WEB_BASE = "https://www.emiratesauction.com"
+API_BASE = "https://apiv8.emiratesauction.net"
+SITE_UTC_OFFSET_HOURS = 4  # Asia/Dubai, no daylight saving
+
+DEFAULT_REQUEST_DELAY = 0.2
+DEFAULT_TIMEOUT = 30.0
+DEFAULT_MAX_RETRIES = 4
+DEFAULT_IMAGE_WIDTH = 1280
+DEFAULT_IMAGE_HEIGHT = 960
+
+
+def _env_int(env: Mapping[str, str], name: str, default: int) -> int:
+    raw = env.get(name)
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        return int(raw.strip())
+    except ValueError:
+        return default
+
+
+def _env_float(env: Mapping[str, str], name: str, default: float) -> float:
+    raw = env.get(name)
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        return float(raw.strip())
+    except ValueError:
+        return default
+
+
+def _env_bool(env: Mapping[str, str], name: str, default: bool) -> bool:
+    raw = env.get(name)
+    if raw is None or raw.strip() == "":
+        return default
+    return raw.strip().lower() not in ("0", "false", "no", "off")
+
+
+@dataclass(frozen=True)
+class Settings:
+    data_dir: Path
+    contact: str = ""
+    request_delay: float = DEFAULT_REQUEST_DELAY
+    timeout: float = DEFAULT_TIMEOUT
+    max_retries: int = DEFAULT_MAX_RETRIES
+    image_width: int = DEFAULT_IMAGE_WIDTH
+    image_height: int = DEFAULT_IMAGE_HEIGHT
+    media_enabled: bool = True
+    image_mode: str = "all"  # "all" or "cover"
+    media_public_url: str = ""
+
+    @property
+    def db_path(self) -> Path:
+        return self.data_dir / "ea.sqlite"
+
+    @property
+    def exports_dir(self) -> Path:
+        return self.data_dir / "exports"
+
+    @property
+    def media_dir(self) -> Path:
+        return self.data_dir / "media"
+
+    @property
+    def health_path(self) -> Path:
+        return self.data_dir / "health.json"
+
+    @property
+    def user_agent(self) -> str:
+        suffix = f"; contact: {self.contact}" if self.contact else ""
+        return f"EmiratesAuctionTracker/{APP_VERSION} (personal auction price archive{suffix})"
+
+    @classmethod
+    def from_env(
+        cls,
+        data_dir: str | os.PathLike[str] | None = None,
+        env: Mapping[str, str] | None = None,
+    ) -> "Settings":
+        env = os.environ if env is None else env
+        raw_dir = data_dir if data_dir is not None else env.get("EA_DATA_DIR", "data")
+        image_mode = (env.get("EA_IMAGE_MODE", "all") or "all").strip().lower()
+        if image_mode not in ("all", "cover"):
+            image_mode = "all"
+        return cls(
+            data_dir=Path(raw_dir),
+            contact=(env.get("EA_CONTACT", "") or "").strip(),
+            request_delay=max(0.0, _env_float(env, "EA_REQUEST_DELAY", DEFAULT_REQUEST_DELAY)),
+            timeout=max(5.0, _env_float(env, "EA_TIMEOUT", DEFAULT_TIMEOUT)),
+            max_retries=max(1, _env_int(env, "EA_MAX_RETRIES", DEFAULT_MAX_RETRIES)),
+            image_width=max(200, _env_int(env, "EA_IMAGE_WIDTH", DEFAULT_IMAGE_WIDTH)),
+            image_height=max(150, _env_int(env, "EA_IMAGE_HEIGHT", DEFAULT_IMAGE_HEIGHT)),
+            media_enabled=_env_bool(env, "EA_MEDIA_ENABLED", True),
+            image_mode=image_mode,
+            media_public_url=(env.get("EA_MEDIA_PUBLIC_URL", "") or "").rstrip("/"),
+        )
+
+    def with_overrides(self, **kwargs) -> "Settings":
+        data = {
+            "data_dir": self.data_dir,
+            "contact": self.contact,
+            "request_delay": self.request_delay,
+            "timeout": self.timeout,
+            "max_retries": self.max_retries,
+            "image_width": self.image_width,
+            "image_height": self.image_height,
+            "media_enabled": self.media_enabled,
+            "image_mode": self.image_mode,
+            "media_public_url": self.media_public_url,
+        }
+        for key, value in kwargs.items():
+            if value is not None:
+                data[key] = Path(value) if key == "data_dir" else value
+        return Settings(**data)
+
+
+# ---------------------------------------------------------------------------
+# Auction sources
+# ---------------------------------------------------------------------------
+
+FAMILY_LABELS = {
+    "vehicles": "Vehicles & Machinery",
+    "properties": "Properties",
+    "surplus": "General Items & Special Auctions",
+    "plates_online": "Number Plates - Online",
+    "plates_buy_now": "Number Plates - Buy Now",
+    "plates_physical": "Number Plates - Physical",
+    "mobiles": "Etisalat Packages & #Tags",
+    "asset": "Emirates Skywards",
+}
+
+CORE_FAMILIES = frozenset({"vehicles", "properties"})
+
+AUCTION_TYPE_LABELS = {
+    # Vehicles / machinery
+    4: "Vehicles & Machinery",
+    33: "Machinery (legacy)",
+    50: "Vehicles - Physical",
+    53: "Classic Cars",
+    # Properties
+    9: "Properties",
+    # Surplus and special auctions
+    5: "General Items",
+    38: "Horses",
+    39: "Spaces For Rent",
+    40: "Jewellery & Watches",
+    41: "General Items (Dubai Police)",
+    45: "Expo 2020 Dubai",
+    48: "DIFC",
+    52: "Berth Leasing",
+    59: "Dubai Customs",
+    60: "Emirates Post",
+    61: "Dubai Dates",
+    64: "General Items (Abu Dhabi Police)",
+    65: "Ships & Barges",
+    68: "General Items (FJEO)",
+    # Plates
+    1: "Abu Dhabi Plates",
+    2: "Abu Dhabi Plates (Physical)",
+    7: "Umm Al Quwain Plates",
+    12: "Fujairah Plates",
+    14: "Fujairah Plates Buy Now",
+    15: "Ras Al Khaimah Plates",
+    16: "Ras Al Khaimah Plates Buy Now",
+    18: "Umm Al Quwain Plates Buy Now",
+    21: "Sharjah Plates",
+    22: "Sharjah Plates (Physical)",
+    23: "Sharjah Plates Buy Now",
+    25: "Ajman Plates",
+    27: "Ajman Plates Buy Now",
+    28: "Ajman Plates (Physical)",
+    46: "Dubai Plates",
+    47: "Jet Ski Plates",
+    58: "UAE Plates",
+    # Plans / assets
+    10: "Etisalat Plans (Physical)",
+    11: "Etisalat Premium Packages",
+    17: "Etisalat Plans Buy Now",
+    63: "Emirates Skywards Memberships",
+    122: "Etisalat #Tag",
+    123: "Etisalat #Tag (Physical)",
+    124: "Etisalat #Tag Buy Now",
+}
+
+# Types where a missing listing means "no longer for sale", not "auction ended".
+BUY_NOW_TYPES = frozenset({14, 16, 18, 23, 27, 17, 124})
+
+
+@dataclass(frozen=True)
+class SourceSpec:
+    family: str
+    auction_type_id: int
+    label: str
+    endpoint: str
+    payload_kind: str  # vehicles | properties | surplus | plates | mobiles | asset
+
+
+# Only public auction types are listed here. Restricted/private sections
+# (Kezad, Ajman University, etc.) are deliberately not probed.
+_SOURCE_DEFS: list[tuple[str, int, str, str]] = [
+    ("vehicles", 4, "/api/Vehicles", "vehicles"),
+    ("vehicles", 33, "/api/Vehicles", "vehicles"),
+    ("vehicles", 50, "/api/Vehicles", "vehicles"),
+    ("vehicles", 53, "/api/Vehicles", "vehicles"),
+    ("properties", 9, "/api/Properties", "properties"),
+    ("surplus", 5, "/api/Surpluses", "surplus"),
+    ("surplus", 38, "/api/Surpluses", "surplus"),
+    ("surplus", 39, "/api/Surpluses", "surplus"),
+    ("surplus", 40, "/api/Surpluses", "surplus"),
+    ("surplus", 41, "/api/Surpluses", "surplus"),
+    ("surplus", 45, "/api/Surpluses", "surplus"),
+    ("surplus", 48, "/api/Surpluses", "surplus"),
+    ("surplus", 52, "/api/Surpluses", "surplus"),
+    ("surplus", 59, "/api/Surpluses", "surplus"),
+    ("surplus", 60, "/api/Surpluses", "surplus"),
+    ("surplus", 61, "/api/Surpluses", "surplus"),
+    ("surplus", 64, "/api/Surpluses", "surplus"),
+    ("surplus", 65, "/api/Surpluses", "surplus"),
+    ("surplus", 68, "/api/Surpluses", "surplus"),
+    ("plates_online", 1, "/api/Plates", "plates"),
+    ("plates_online", 7, "/api/Plates", "plates"),
+    ("plates_online", 12, "/api/Plates", "plates"),
+    ("plates_online", 15, "/api/Plates", "plates"),
+    ("plates_online", 21, "/api/Plates", "plates"),
+    ("plates_online", 25, "/api/Plates", "plates"),
+    ("plates_online", 46, "/api/Plates", "plates"),
+    ("plates_online", 47, "/api/Plates", "plates"),
+    ("plates_online", 58, "/api/Plates", "plates"),
+    ("plates_buy_now", 14, "/api/PlatesBuyNow", "plates"),
+    ("plates_buy_now", 16, "/api/PlatesBuyNow", "plates"),
+    ("plates_buy_now", 18, "/api/PlatesBuyNow", "plates"),
+    ("plates_buy_now", 23, "/api/PlatesBuyNow", "plates"),
+    ("plates_buy_now", 27, "/api/PlatesBuyNow", "plates"),
+    ("plates_physical", 2, "/api/PlatesPhysical", "plates"),
+    ("plates_physical", 22, "/api/PlatesPhysical", "plates"),
+    ("plates_physical", 28, "/api/PlatesPhysical", "plates"),
+    ("mobiles", 10, "/api/Mobiles", "mobiles"),
+    ("mobiles", 11, "/api/Mobiles", "mobiles"),
+    ("mobiles", 17, "/api/Mobiles", "mobiles"),
+    ("mobiles", 122, "/api/Mobiles", "mobiles"),
+    ("mobiles", 123, "/api/Mobiles", "mobiles"),
+    ("mobiles", 124, "/api/Mobiles", "mobiles"),
+    ("asset", 63, "/api/asset", "asset"),
+]
+
+SOURCE_SPECS: tuple[SourceSpec, ...] = tuple(
+    SourceSpec(
+        family=family,
+        auction_type_id=type_id,
+        label=AUCTION_TYPE_LABELS.get(type_id, f"Auction type {type_id}"),
+        endpoint=endpoint,
+        payload_kind=payload_kind,
+    )
+    for family, type_id, endpoint, payload_kind in _SOURCE_DEFS
+)
+
+SOURCE_BY_TYPE: dict[int, SourceSpec] = {s.auction_type_id: s for s in SOURCE_SPECS}
+
+
+def family_for_type(type_id: int, default: str = "other") -> str:
+    spec = SOURCE_BY_TYPE.get(type_id)
+    return spec.family if spec else default
+
+
+def label_for_type(type_id: int) -> str:
+    return AUCTION_TYPE_LABELS.get(type_id, f"Auction type {type_id}")
