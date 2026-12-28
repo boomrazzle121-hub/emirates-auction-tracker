@@ -61,7 +61,7 @@ If the exit code is 0, reply with one short line: the last run time, active lot 
 
 If the exit code is 2 (degraded), list the failed checks and the last_run errors and warnings from the JSON, then explain the most likely cause and the next step. Do not change any files or secrets.
 
-If the exit code is 1, say whether the command failed to reach GitHub or whether the tracker's last run failed, quote the error messages, and check whether the GitHub Actions "Sync Emirates Auction" workflow has recent failed runs. Do not change any files or secrets.
+If the exit code is 1, say whether the command failed to reach GitHub or whether the tracker's last run failed, quote the error messages, and check whether the GitHub Actions "Sync Emirates Auction" workflow has recent failed runs or has been disabled (for example by GitHub's 60-day inactivity rule). If it is disabled, tell me to click "Enable workflow" in the Actions tab or run `gh workflow enable sync.yml`. Do not change any files or secrets.
 
 Keep the reply under 8 lines unless something is broken.
 ```
@@ -77,7 +77,7 @@ The prompt version costs a small amount of model usage per run but gives you a r
 - It sees the last run recorded in `data/health.json` as committed by the sync workflow. Upload of the database and media happens before that commit, so a healthy snapshot means the state was stored.
 - It does not verify that media files are still retrievable from the bucket. Spot-check `public_url` links in `exports/assets.csv` occasionally if public access matters to you.
 - In git-backed mode without object storage, `health.json` is still committed on every sync, so the same automation works; `pending` media counts will simply stay at zero because media downloading is disabled.
-- A workflow that is disabled or fails before running Python will stop updating `health.json`, which the freshness check catches.
+- A workflow that is disabled or fails before running Python will stop updating `health.json`, which the freshness check catches. GitHub can auto-disable schedules in public repos after 60 days without repository activity; the sync bot's commits normally prevent that, but if it happens, re-enable the workflow from the Actions tab.
 
 ## 5. Manual commands for follow-up
 

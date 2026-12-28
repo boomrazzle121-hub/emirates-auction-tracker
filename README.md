@@ -230,6 +230,16 @@ If a run fails:
 
 Detail pages that fail to parse land in `detail_status='error'` (up to 3 attempts) and do not block listing history. `unavailable` lots are not retried until the lot disappears and reappears.
 
+### Keeping it running for years
+
+No setup like this is "set and forget", but this one is built so failures are visible instead of silent. What to expect over a long run:
+
+- **Emirates Auction changes are the main risk.** The API endpoints, `__NEXT_DATA__` page payload, CDN URL templates, or access rules can change at any time, and permission to access the site is not something this project controls. Listing breakage shows up as a failed/degraded run within hours; a detail-page format change shows up as detail errors while listing history keeps flowing. Fixes are normally localized to `sources.py` or `parsers.py` and covered by the fixture tests.
+- **GitHub may pause the schedule.** In public repositories, GitHub can disable scheduled workflows after 60 days without repository activity. This workflow pushes a commit every run, which normally keeps the repository active, but the rule is applied automatically and not fully documented. If a check-in reports that the tracker is stale, open the Actions tab: a "workflow was disabled" banner has a one-click **Enable workflow** button (or `gh workflow enable sync.yml`). Running the workflow manually also clears it.
+- **GitHub cron is best effort.** Runs can be delayed at busy times, which the 8-hour freshness check tolerates. If runs stop entirely, the OpenCode automation (or GitHub's failed-workflow email) is your alert; nothing in the database is lost by a missed run.
+- **Storage grows with new lots.** Each new lot adds its media; old media is never deleted. Weekly backups, bucket versioning, and the weekly `backup.yml` run protect the database, and the bucket's lifecycle/versioning settings are the place to cap cost. If you want to stay inside free tiers indefinitely, `EA_IMAGE_MODE=cover` plus a smaller image size is the safest choice.
+- **Keep the code boring.** There are no pip dependencies to rot, Python is pinned to 3.12 in CI, and the SQLite schema has a version number for future migrations. Pinning `actions/checkout` and `actions/setup-python` to newer major versions is the only routine maintenance, and even those only matter if GitHub retires an old runner image.
+
 ## Monitoring with OpenCode
 
 `health.json` is committed on every run and `doctor` can evaluate it remotely, so an OpenCode automation does not need the database or your storage credentials. See [docs/OPENCODE_AUTOMATION.md](docs/OPENCODE_AUTOMATION.md) for a ready-to-use setup:
