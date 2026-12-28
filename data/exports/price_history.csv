@@ -1794,3 +1794,33 @@ observation_id,observed_at,event,item_id,auction_type_id,lot_id,family,title,pri
 1793,2026-12-28T21:16:50Z,listing,1793,27,130859,plates_buy_now,Plate 66633 Code H,22400,AED,,,active,listing_api
 1794,2026-12-28T21:16:50Z,listing,1794,27,130874,plates_buy_now,Plate 99333 Code H,22900,AED,,,active,listing_api
 1795,2026-12-28T21:16:50Z,listing,1795,27,130877,plates_buy_now,Plate 99955 Code H,22900,AED,,,active,listing_api
+1796,2026-12-28T21:25:56Z,listing,93,4,675631,vehicles,2013 Porsche Cayenne,1900,AED,18,2026-12-29T14:00:00Z,active,listing_api
+1797,2026-12-28T21:25:56Z,listing,114,4,680897,vehicles,Yamaha,3000,AED,14,2026-12-29T14:00:00Z,active,listing_api
+1798,2026-12-28T21:25:56Z,listing,127,4,682858,vehicles,2022 Morgan,6100,AED,18,2026-12-29T14:00:00Z,active,listing_api
+1799,2026-12-28T21:25:56Z,listing,139,4,683066,vehicles,2011 BMW 528 I,800,AED,7,2026-12-29T14:00:00Z,active,listing_api
+1800,2026-12-28T21:25:56Z,listing,195,4,683124,vehicles,2019 Kia Sorento,3500,AED,8,2026-12-29T14:00:00Z,active,listing_api
+1801,2026-12-28T21:25:56Z,listing,199,4,683128,vehicles,2012 Hyundai Sonata,200,AED,1,2026-12-29T14:00:00Z,active,listing_api
+1802,2026-12-28T21:25:56Z,listing,216,4,683147,vehicles,2014 Nissan Tiida,200,AED,1,2026-12-29T14:00:00Z,active,listing_api
+1803,2026-12-28T21:25:56Z,listing,228,4,683163,vehicles,2006 Nissan Urvan,200,AED,1,2026-12-29T14:00:00Z,active,listing_api
+1804,2026-12-28T21:25:56Z,listing,230,4,683165,vehicles,2006 Nissan Murano,400,AED,3,2026-12-29T14:00:00Z,active,listing_api
+1805,2026-12-28T21:25:56Z,listing,231,4,683166,vehicles,2012 BMW 740 LI,400,AED,3,2026-12-29T14:00:00Z,active,listing_api
+1806,2026-12-28T21:25:56Z,listing,232,4,683169,vehicles,2014 Nissan Pathfinder,200,AED,1,2026-12-29T14:00:00Z,active,listing_api
+1807,2026-12-28T21:25:56Z,listing,246,4,683185,vehicles,2008 Nissan Qashqai,400,AED,3,2026-12-29T14:00:00Z,active,listing_api
+1808,2026-12-28T21:25:56Z,listing,278,4,683224,vehicles,2012 Renault Safrane,200,AED,1,2026-12-29T14:00:00Z,active,listing_api
+1809,2026-12-28T21:25:56Z,listing,323,4,683285,vehicles,2010 Infiniti FX 35,400,AED,3,2026-12-29T14:00:00Z,active,listing_api
+1810,2026-12-28T21:25:56Z,listing,367,4,683559,vehicles,2020 Polaris,3100,AED,18,2026-12-29T14:00:00Z,active,listing_api
+1811,2026-12-28T21:25:56Z,listing,376,4,683680,vehicles,2020 Toyota Prius,2100,AED,18,2026-12-29T14:00:00Z,active,listing_api
+1812,2026-12-28T21:25:56Z,listing,411,4,684129,vehicles,2019 Mercedes C 63 AMG,5200,AED,25,2026-12-29T14:00:00Z,active,listing_api
+1813,2026-12-28T21:25:56Z,listing,423,4,684332,vehicles,2014 Nissan Pathfinder,700,AED,6,2026-12-29T14:00:00Z,active,listing_api
+1814,2026-12-28T21:25:56Z,listing,454,4,684786,vehicles,2008 Toyota Land Cruiser,1400,AED,13,2026-12-29T14:00:00Z,active,listing_api
+1815,2026-12-28T21:25:56Z,listing,459,4,684807,vehicles,2015 Renault Duster,300,AED,2,2026-12-29T14:00:00Z,active,listing_api
+1816,2026-12-28T21:25:56Z,listing,460,4,684808,vehicles,2015 Renault Duster,300,AED,2,2026-12-29T14:00:00Z,active,listing_api
+1817,2026-12-28T21:25:56Z,listing,486,4,685042,vehicles,1995 Mercedes S 500,700,AED,6,2026-12-29T14:00:00Z,active,listing_api
+1818,2026-12-28T21:25:56Z,listing,515,4,685248,vehicles,2022 Chevrolet Corvette,20000,AED,4,2026-12-29T14:00:00Z,active,listing_api
+1819,2026-12-28T21:25:56Z,listing,541,4,685594,vehicles,2014 Mercedes G 63,35000,AED,5,2026-12-29T14:00:00Z,active,listing_api
+1820,2026-12-28T21:25:56Z,listing,1052,4,683329,vehicles,2016 Mitsubishi Lancer,2000,AED,19,2026-12-30T14:00:00Z,active,listing_api
+1821,2026-12-28T21:25:56Z,listing,1180,4,671899,vehicles,2015 Mitsubishi Lancer,300,AED,2,2027-01-06T14:00:00Z,active,listing_api
+1822,2026-12-28T21:25:56Z,ended,3,4,683577,vehicles,2015 BMW X6,35000,AED,206,2026-12-28T21:19:22Z,ended,finalize
+1823,2026-12-28T21:25:56Z,ended,4,4,685304,vehicles,2021 Honda Odyssey,35100,AED,228,2026-12-28T21:19:43Z,ended,finalize
+1824,2026-12-28T21:25:56Z,ended,1,4,685303,vehicles,2011 Infiniti QX56,28000,AED,187,2026-12-28T21:16:43Z,ended,finalize
+1825,2026-12-28T21:25:56Z,ended,2,4,685302,vehicles,2016 Nissan Patrol,41000,AED,159,2026-12-28T21:16:44Z,ended,finalize
