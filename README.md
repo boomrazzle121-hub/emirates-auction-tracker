@@ -237,6 +237,8 @@ Detail pages that fail to parse land in `detail_status='error'` (up to 3 attempt
 - Shell automation (cheap): runs `python -m ea_tracker doctor --repo owner/repo --max-age-hours 8` every few hours.
 - Prompt automation (actionable): wakes an agent that runs the same check, reads `last_run.errors`/`warnings`, and investigates or reports.
 
+`scripts/ea.py` is a thin wrapper around the same CLI that works from any working directory, which is handy for scheduled automations:
+
 ## Tests
 
 ```bash
@@ -265,5 +267,7 @@ ea_tracker/
   backup.yml    weekly database backup
 docs/
   OPENCODE_AUTOMATION.md
+scripts/
+  ea.py         run the CLI from any working directory
 tests/
 ```
