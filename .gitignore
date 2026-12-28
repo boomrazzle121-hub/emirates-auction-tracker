@@ -6,6 +6,8 @@ __pycache__/
 
 # Local runtime state
 .env
+SECRETS.local.md
+*.local.md
 data/ea.sqlite
 data/ea.sqlite-wal
 data/ea.sqlite-shm
