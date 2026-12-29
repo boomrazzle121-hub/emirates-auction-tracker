@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "app_version": "1.0.0",
-  "generated_at": "2026-12-28T23:09:14Z",
+  "generated_at": "2026-12-29T00:14:57Z",
   "status": "ok",
   "database": {
-    "bytes": 8384512,
+    "bytes": 13389824,
     "total_items": 1804,
     "active_items": 1788,
     "items_by_status": {
@@ -13,12 +13,12 @@
       "removed": 3
     },
     "details_by_status": {
-      "ok": 266,
-      "pending": 1210,
+      "ok": 516,
+      "pending": 960,
       "skipped": 326,
       "unavailable": 2
     },
-    "observations": 1939,
+    "observations": 1984,
     "active_by_family": {
       "vehicles": 1319,
       "surplus": 103,
@@ -108,7 +108,7 @@
   "assets": {
     "downloaded_images": 613,
     "downloaded_documents": 227,
-    "pending": 9224,
+    "pending": 17935,
     "failed": 0,
     "downloaded_bytes": 101608895,
     "by_kind_status": [
@@ -119,6 +119,12 @@
         "bytes": 84638901
       },
       {
+        "kind": "document",
+        "status": "pending",
+        "count": 153,
+        "bytes": 0
+      },
+      {
         "kind": "image",
         "status": "downloaded",
         "count": 613,
@@ -127,7 +133,7 @@
       {
         "kind": "image",
         "status": "pending",
-        "count": 9224,
+        "count": 17782,
         "bytes": 0
       }
     ]
@@ -138,28 +144,28 @@
     "reopened": 0
   },
   "last_run": {
-    "id": 5,
-    "started_at": "2026-12-28T23:00:43Z",
-    "finished_at": "2026-12-28T23:09:14Z",
+    "id": 6,
+    "started_at": "2026-12-29T00:09:42Z",
+    "finished_at": "2026-12-29T00:14:57Z",
     "status": "ok",
     "mode": "sync",
     "exit_code": 0,
-    "prev_active": 1789,
+    "prev_active": 1788,
     "active_seen": 1788,
     "new_items": 0,
-    "observations_added": 65,
+    "observations_added": 45,
     "ended_count": 0,
-    "removed_count": 1,
+    "removed_count": 0,
     "details_ok": 250,
     "details_unavailable": 0,
     "details_errors": 0,
-    "assets_downloaded": 800,
+    "assets_downloaded": 0,
     "assets_failed": 0,
-    "bytes_downloaded": 84914148,
+    "bytes_downloaded": 0,
     "errors": [],
     "warnings": [],
     "summary": {
-      "prev_active": 1789,
+      "prev_active": 1788,
       "active_sources": [
         {
           "family": "vehicles",
@@ -243,16 +249,16 @@
       "counts_at_snapshot": {
         "seen": 1788,
         "new_items": 0,
-        "observations_added": 65,
+        "observations_added": 45,
         "ended": 0,
-        "removed": 1,
+        "removed": 0,
         "extended": 0,
         "reopened": 0
       },
       "property_reopen": {
         "status": "ok",
         "listed": 9,
-        "new_episodes": 9,
+        "new_episodes": 0,
         "closed": {
           "reopened": 0,
           "expired": 0,
@@ -272,40 +278,16 @@
       },
       "retention": {
         "retention_days": 5,
-        "skipped_reason": null,
-        "expired_items": 8,
-        "dropped_unfinished_assets": 0,
-        "deleted_objects": 0,
-        "freed_bytes": 0,
-        "kept_shared_objects": 0,
-        "removed_downloaded_assets": 0,
-        "failed_objects": 0,
-        "warnings": []
+        "skipped_reason": "media disabled"
       },
       "storage_hygiene": {
         "state_versions_deleted": 0
       },
       "media": {
-        "enabled": true,
-        "image_mode": "all",
-        "image_format": "avif",
-        "image_quality": 50,
-        "image_max_edge": 960,
-        "skip_image_families": [
-          "plates_buy_now",
-          "plates_online",
-          "plates_physical"
-        ],
-        "images_skipped_by_policy": 0,
-        "attempted": 800,
-        "downloaded": 800,
-        "failed": 0,
-        "bytes_downloaded": 84914148,
-        "budget_reached": true,
-        "max_files": 800,
-        "max_mb": 250
+        "enabled": false,
+        "reason": "disabled by configuration"
       },
-      "http_requests": 1095,
+      "http_requests": 295,
       "app_version": "1.0.0",
       "parser_version": 1,
       "active_by_type_after": {
@@ -324,8 +306,8 @@
       "exports": {
         "items": 1804,
         "active_items": 1788,
-        "price_history": 1939,
-        "assets": 10064,
+        "price_history": 1984,
+        "assets": 18775,
         "reopen_properties": 9
       }
     }
