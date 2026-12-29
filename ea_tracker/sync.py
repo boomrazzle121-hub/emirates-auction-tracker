@@ -454,6 +454,10 @@ def run_sync(
                 "budget_reached": media_stats.reached_budget,
                 "max_files": max_media_files,
                 "max_mb": max_media_mb,
+                "archive_cap_gb": settings.media_archive_cap_gb,
+                "stored_media_bytes": store.conn.execute(
+                    "SELECT COALESCE(SUM(bytes), 0) FROM assets WHERE status = 'downloaded'"
+                ).fetchone()[0],
             }
         else:
             summary["media"] = {"enabled": False, "reason": "disabled by configuration"}

@@ -95,6 +95,27 @@ class MediaTests(unittest.TestCase):
         finally:
             store.close()
 
+    def test_archive_cap_pauses_downloads_without_deleting(self):
+        doc = "https://cdn.test/report.pdf"
+        settings, store = _setup(self.tmp.name, [("document", 0, doc, doc)])
+        try:
+            tiny_cap = len(PDF) / (1024 * 1024 * 1024)
+            settings = settings.with_overrides(media_archive_cap_gb=tiny_cap)
+            with store.conn:
+                store.mark_asset_downloaded(
+                    1, sha256=hashlib.sha256(PDF).hexdigest(), stored_path="media/x.pdf",
+                    content_type="application/pdf", size=len(PDF), now_iso="2026-12-29T00:00:00Z",
+                )
+            http = FakeHttp({})
+            stats = download_pending(store, http, settings, max_files=10, max_mb=10, image_mode="all")
+            self.assertEqual(stats.attempted, 0)
+            self.assertTrue(stats.reached_budget)
+            self.assertEqual(http.calls, [])
+            row = store.conn.execute("SELECT status, stored_path FROM assets WHERE id = 1").fetchone()
+            self.assertEqual((row["status"], row["stored_path"]), ("downloaded", "media/x.pdf"))
+        finally:
+            store.close()
+
     def test_budget_and_cover_mode(self):
         img0 = "https://cdn.test/0.jpg"
         img1 = "https://cdn.test/1.jpg"

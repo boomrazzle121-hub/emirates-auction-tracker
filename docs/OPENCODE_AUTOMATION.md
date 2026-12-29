@@ -75,8 +75,8 @@ The prompt version costs a small amount of model usage per run but gives you a r
 ## 4. What the automation can and cannot see
 
 - It sees the last run recorded in `data/health.json` as committed by the sync workflow. Upload of the database and media happens before that commit, so a healthy snapshot means the state was stored.
-- It does not verify that media files are still retrievable from the bucket. The run summary's `retention` block reports expired objects deleted, bytes freed, and any delete failures (also surfaced in `last_run.warnings` and `doctor` output).
-- `assets.pending` counts queue items for active lots only. Media for a lot that ends is kept for `EA_MEDIA_RETENTION_DAYS` (default 5), then deleted from the bucket and `assets` table by design, so a falling or bounded `assets.downloaded_bytes` is expected.
+- It does not verify that media files are still retrievable from the bucket. The run summary's `retention` block reports retention activity and any delete failures (also surfaced in `last_run.warnings` and `doctor` output).
+- `assets.pending` counts queue items for active lots only. Media is kept permanently (`EA_MEDIA_RETENTION_DAYS=0` by default), so `assets.downloaded_bytes` only grows; when `EA_MEDIA_ARCHIVE_CAP_GB` (8.5 GB) is reached, new downloads pause while text, price, and URL collection continues.
 - In git-backed mode without object storage, `health.json` is still committed on every sync, so the same automation works; `pending` media counts will simply stay at zero because media downloading and retention are skipped.
 - A workflow that is disabled or fails before running Python will stop updating `health.json`, which the freshness check catches. GitHub can auto-disable schedules in public repos after 60 days without repository activity; the sync bot's commits normally prevent that, but if it happens, re-enable the workflow from the Actions tab.
 

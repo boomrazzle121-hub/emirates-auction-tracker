@@ -131,7 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--media-retention-days",
         type=int,
         default=_env_int("EA_MEDIA_RETENTION_DAYS", DEFAULT_MEDIA_RETENTION_DAYS),
-        help="Days to keep stored media after a lot ends; 0 = keep forever (default 5, env EA_MEDIA_RETENTION_DAYS)",
+        help="Days to keep stored media after a lot ends; 0 = keep forever (default 0, env EA_MEDIA_RETENTION_DAYS)",
     )
     sync.add_argument(
         "--image-mode",

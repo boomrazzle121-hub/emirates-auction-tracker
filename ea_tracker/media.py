@@ -145,10 +145,26 @@ def download_pending(
     max_files = max(0, int(max_files))
     max_bytes = max(0, int(max_mb)) * 1024 * 1024
     fetch_limit = 100000 if max_files == 0 else max(1000, max_files * 6 + 50)
+    cap_bytes = max(0.0, float(settings.media_archive_cap_gb)) * 1024 * 1024 * 1024
+    used_bytes = int(
+        store.conn.execute(
+            "SELECT COALESCE(SUM(bytes), 0) FROM assets WHERE status = 'downloaded'"
+        ).fetchone()[0]
+    )
+    stats = MediaStats()
+    if cap_bytes > 0:
+        if used_bytes >= cap_bytes:
+            logger.info(
+                "media: permanent archive cap reached (%.2f GB of %.2f GB); keeping all stored files, pausing new downloads",
+                used_bytes / (1024**3),
+                settings.media_archive_cap_gb,
+            )
+            stats.reached_budget = True
+            return stats
+        max_bytes = min(max_bytes, int(cap_bytes - used_bytes)) if max_bytes > 0 else int(cap_bytes - used_bytes)
     rows = store.pending_assets_for_download(
         mode, limit=fetch_limit, skip_image_families=settings.skip_image_families
     )
-    stats = MediaStats()
     if not rows:
         logger.info("media: nothing pending")
         return stats

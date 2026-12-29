@@ -17,7 +17,7 @@ on:
       media_retention_days:
         description: "Days to keep stored media after a lot ends (0 = keep forever)"
         type: string
-        default: "5"
+        default: "0"
       max_media_files:
         description: "Max media files this run (0 = unlimited; 800 keeps a catch-up run ~25-35 min)"
         type: string
@@ -65,7 +65,8 @@ jobs:
       EA_IMAGE_MAX_EDGE: ${{ vars.EA_IMAGE_MAX_EDGE }}
       EA_IMAGE_QUALITY: ${{ vars.EA_IMAGE_QUALITY }}
       EA_SKIP_IMAGE_FAMILIES: ${{ vars.EA_SKIP_IMAGE_FAMILIES }}
-      EA_MEDIA_RETENTION_DAYS: ${{ vars.EA_MEDIA_RETENTION_DAYS || '5' }}
+      EA_MEDIA_RETENTION_DAYS: ${{ vars.EA_MEDIA_RETENTION_DAYS || '0' }}
+      EA_MEDIA_ARCHIVE_CAP_GB: ${{ vars.EA_MEDIA_ARCHIVE_CAP_GB || '8.5' }}
       S3_BUCKET: ${{ secrets.S3_BUCKET }}
       S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
       S3_REGION: ${{ secrets.S3_REGION }}
@@ -166,7 +167,7 @@ jobs:
           MAX_MEDIA_MB: ${{ github.event.inputs.max_media_mb || vars.EA_MAX_MEDIA_MB || '250' }}
           IMAGE_MODE: ${{ github.event.inputs.image_mode || vars.EA_IMAGE_MODE || 'all' }}
           SKIP_MEDIA: ${{ github.event.inputs.skip_media || 'false' }}
-          RETENTION_DAYS: ${{ github.event.inputs.media_retention_days || vars.EA_MEDIA_RETENTION_DAYS || '5' }}
+          RETENTION_DAYS: ${{ github.event.inputs.media_retention_days || vars.EA_MEDIA_RETENTION_DAYS || '0' }}
         run: |
           args=(
             sync

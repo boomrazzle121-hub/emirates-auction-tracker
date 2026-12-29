@@ -21,10 +21,11 @@ DEFAULT_TIMEOUT = 30.0
 DEFAULT_MAX_RETRIES = 4
 DEFAULT_IMAGE_WIDTH = 1280
 DEFAULT_IMAGE_HEIGHT = 960
-DEFAULT_MEDIA_RETENTION_DAYS = 5
+DEFAULT_MEDIA_RETENTION_DAYS = 0  # 0 = keep downloaded media forever
+DEFAULT_MEDIA_ARCHIVE_CAP_GB = 8.5  # stop new media downloads near B2 free-tier limit; never delete
 DEFAULT_IMAGE_FORMAT = "avif"
-DEFAULT_IMAGE_QUALITY = 50
-DEFAULT_IMAGE_MAX_EDGE = 960
+DEFAULT_IMAGE_QUALITY = 40
+DEFAULT_IMAGE_MAX_EDGE = 800
 
 # Number-plate lots are fully described by the listing API (number, code,
 # pattern, price, bids). Their detail pages add nothing useful, and plate
@@ -98,10 +99,14 @@ class Settings:
     optimize_images: bool = True
     image_format: str = DEFAULT_IMAGE_FORMAT  # "avif" (smallest) or "webp" (legacy fallback)
     image_max_edge: int = DEFAULT_IMAGE_MAX_EDGE  # longest stored edge in pixels; 0 = keep dimensions
-    image_quality: int = DEFAULT_IMAGE_QUALITY  # 1-100; AVIF 50 is roughly WebP 78 in looks, ~40% smaller
+    image_quality: int = DEFAULT_IMAGE_QUALITY  # 1-100; AVIF 40 at 800px is a compact, monitor-friendly permanent archive
     # Days to keep stored media after a lot ends/removes (0 = keep forever).
     # Only applied when object storage is configured; text history is always kept.
     media_retention_days: int = DEFAULT_MEDIA_RETENTION_DAYS
+    # Permanent archive safety cap: once stored media reaches this many GB,
+    # stop downloading new media instead of deleting anything. Text, price
+    # history, and asset URLs keep accumulating forever. 0 = no cap.
+    media_archive_cap_gb: float = DEFAULT_MEDIA_ARCHIVE_CAP_GB
     # Families whose gallery images are not downloaded (documents are kept).
     # Default skips plate families only; add "vehicles" for a tight-storage mode
     # that also skips cars & machinery photos.
@@ -165,6 +170,9 @@ class Settings:
             media_retention_days=max(
                 0, _env_int(env, "EA_MEDIA_RETENTION_DAYS", DEFAULT_MEDIA_RETENTION_DAYS)
             ),
+            media_archive_cap_gb=max(
+                0.0, _env_float(env, "EA_MEDIA_ARCHIVE_CAP_GB", DEFAULT_MEDIA_ARCHIVE_CAP_GB)
+            ),
             skip_image_families=skip_images,
         )
 
@@ -185,6 +193,7 @@ class Settings:
             "image_max_edge": self.image_max_edge,
             "image_quality": self.image_quality,
             "media_retention_days": self.media_retention_days,
+            "media_archive_cap_gb": self.media_archive_cap_gb,
             "skip_image_families": self.skip_image_families,
         }
         for key, value in kwargs.items():

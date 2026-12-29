@@ -63,11 +63,11 @@ class SettingsEnvTests(unittest.TestCase):
         self.assertEqual(s.image_quality, 100)
         self.assertTrue(s.optimize_images)
 
-    def test_defaults_are_avif_50_and_skip_only_plates(self):
+    def test_defaults_are_avif_40_800_and_skip_only_plates(self):
         s = Settings.from_env(data_dir="data", env={})
         self.assertEqual(s.image_format, "avif")
-        self.assertEqual(s.image_quality, 50)
-        self.assertEqual(s.image_max_edge, 960)
+        self.assertEqual(s.image_quality, 40)
+        self.assertEqual(s.image_max_edge, 800)
         self.assertEqual(
             s.skip_image_families,
             frozenset({"plates_online", "plates_buy_now", "plates_physical"}),
