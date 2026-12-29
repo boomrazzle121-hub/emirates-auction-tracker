@@ -1,26 +1,26 @@
 {
   "schema_version": 1,
   "app_version": "1.0.0",
-  "generated_at": "2026-12-29T04:32:27Z",
+  "generated_at": "2026-12-29T04:45:02Z",
   "status": "ok",
   "database": {
-    "bytes": 33099776,
-    "total_items": 1804,
-    "active_items": 1788,
+    "bytes": 33116160,
+    "total_items": 1809,
+    "active_items": 1793,
     "items_by_status": {
-      "active": 1788,
+      "active": 1793,
       "ended": 13,
       "removed": 3
     },
     "details_by_status": {
-      "ok": 1476,
+      "ok": 1481,
       "skipped": 326,
       "unavailable": 2
     },
-    "observations": 2113,
+    "observations": 2152,
     "active_by_family": {
       "vehicles": 1319,
-      "surplus": 103,
+      "surplus": 108,
       "plates_buy_now": 284,
       "properties": 52,
       "plates_online": 30
@@ -91,6 +91,12 @@
         "family": "surplus",
         "label": "Spaces For Rent",
         "count": 5
+      },
+      {
+        "auction_type_id": 41,
+        "family": "surplus",
+        "label": "General Items (Dubai Police)",
+        "count": 5
       }
     ],
     "family_labels": {
@@ -107,7 +113,7 @@
   "assets": {
     "downloaded_images": 894,
     "downloaded_documents": 911,
-    "pending": 46331,
+    "pending": 46373,
     "failed": 0,
     "downloaded_bytes": 383038965,
     "by_kind_status": [
@@ -126,7 +132,7 @@
       {
         "kind": "image",
         "status": "pending",
-        "count": 46331,
+        "count": 46373,
         "bytes": 0
       }
     ]
@@ -137,24 +143,24 @@
     "reopened": 0
   },
   "last_run": {
-    "id": 10,
-    "started_at": "2026-12-29T04:13:19Z",
-    "finished_at": "2026-12-29T04:32:27Z",
+    "id": 12,
+    "started_at": "2026-12-29T04:44:33Z",
+    "finished_at": "2026-12-29T04:45:02Z",
     "status": "ok",
     "mode": "sync",
     "exit_code": 0,
     "prev_active": 1788,
-    "active_seen": 1788,
-    "new_items": 0,
-    "observations_added": 21,
+    "active_seen": 1789,
+    "new_items": 5,
+    "observations_added": 16,
     "ended_count": 0,
     "removed_count": 0,
-    "details_ok": 0,
+    "details_ok": 5,
     "details_unavailable": 0,
     "details_errors": 0,
-    "assets_downloaded": 600,
+    "assets_downloaded": 0,
     "assets_failed": 0,
-    "bytes_downloaded": 148275203,
+    "bytes_downloaded": 0,
     "errors": [],
     "warnings": [],
     "summary": {
@@ -196,11 +202,18 @@
           "total_count": 22
         },
         {
+          "family": "surplus",
+          "auction_type_id": 41,
+          "label": "General Items (Dubai Police)",
+          "seen": 5,
+          "total_count": 5
+        },
+        {
           "family": "plates_online",
           "auction_type_id": 58,
           "label": "UAE Plates",
-          "seen": 30,
-          "total_count": 30
+          "seen": 26,
+          "total_count": 26
         },
         {
           "family": "plates_buy_now",
@@ -240,9 +253,9 @@
       ],
       "problem_sources": [],
       "counts_at_snapshot": {
-        "seen": 1788,
-        "new_items": 0,
-        "observations_added": 21,
+        "seen": 1789,
+        "new_items": 5,
+        "observations_added": 16,
         "ended": 0,
         "removed": 0,
         "extended": 0,
@@ -262,51 +275,25 @@
         "reopened_total": 0
       },
       "details": {
-        "candidates": 0,
-        "ok": 0,
+        "candidates": 5,
+        "ok": 5,
         "unavailable": 0,
         "errors": 0,
-        "limit": 300,
+        "limit": 0,
         "refresh_days": 30
       },
       "retention": {
         "retention_days": 0,
-        "skipped_reason": "disabled",
-        "expired_items": 0,
-        "dropped_unfinished_assets": 0,
-        "deleted_objects": 0,
-        "freed_bytes": 0,
-        "kept_shared_objects": 0,
-        "removed_downloaded_assets": 0,
-        "failed_objects": 0,
-        "warnings": []
+        "skipped_reason": "media disabled"
       },
       "storage_hygiene": {
         "state_versions_deleted": 0
       },
       "media": {
-        "enabled": true,
-        "image_mode": "all",
-        "image_format": "avif",
-        "image_quality": 40,
-        "image_max_edge": 800,
-        "skip_image_families": [
-          "plates_buy_now",
-          "plates_online",
-          "plates_physical"
-        ],
-        "images_skipped_by_policy": 0,
-        "attempted": 600,
-        "downloaded": 600,
-        "failed": 0,
-        "bytes_downloaded": 148275203,
-        "budget_reached": true,
-        "max_files": 600,
-        "max_mb": 250,
-        "archive_cap_gb": 8.5,
-        "stored_media_bytes": 383038965
+        "enabled": false,
+        "reason": "disabled by configuration"
       },
-      "http_requests": 645,
+      "http_requests": 50,
       "app_version": "1.0.0",
       "parser_version": 1,
       "active_by_type_after": {
@@ -320,13 +307,14 @@
         "27": 63,
         "39": 5,
         "40": 22,
+        "41": 5,
         "58": 30
       },
       "exports": {
-        "items": 1804,
-        "active_items": 1788,
-        "price_history": 2113,
-        "assets": 48136,
+        "items": 1809,
+        "active_items": 1793,
+        "price_history": 2152,
+        "assets": 48178,
         "property_documents": 119,
         "reopen_properties": 9
       }
@@ -337,8 +325,8 @@
     "media_public_url": null,
     "media_retention_days": 0,
     "image_format": "avif",
-    "image_quality": 40,
-    "image_max_edge": 800,
+    "image_quality": 20,
+    "image_max_edge": 360,
     "skip_image_families": [
       "plates_buy_now",
       "plates_online",
