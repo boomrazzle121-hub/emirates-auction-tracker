@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
@@ -354,6 +355,52 @@ PREVIOUS_PROPERTIES_SPEC = SourceSpec(
     endpoint="/api/Properties",
     payload_kind="properties_previous",
 )
+
+
+_EMIRATE_NAMES = (
+    "Abu Dhabi",
+    "Dubai",
+    "Sharjah",
+    "Ajman",
+    "Fujairah",
+    "Ras Al Khaimah",
+    "Umm Al Quwain",
+)
+_PLATE_CDN_EMIRATES = (
+    ("fuj", "Fujairah"),
+    ("rak", "Ras Al Khaimah"),
+    ("umq", "Umm Al Quwain"),
+    ("shj", "Sharjah"),
+    ("ajm", "Ajman"),
+    ("dxb", "Dubai"),
+    ("dub", "Dubai"),
+    ("abd", "Abu Dhabi"),
+    ("abu", "Abu Dhabi"),
+)
+
+
+def plate_emirate(
+    auction_type_id: int, main_image_url: str | None = None, label: str | None = None
+) -> str | None:
+    """Resolve a plate lot's emirate from its CDN prefix or auction-type label.
+
+    Plate listing APIs omit ``EmirateName``; the generated plate image URL
+    encodes the emirate (e.g. ``/PLATES/fujns/...`` = Fujairah), and the
+    auction-type label names a single emirate for all buy-now types. Type 58
+    ("UAE Plates") mixes emirates, so its CDN prefix is authoritative.
+    """
+    match = re.search(r"/plates/([a-z]+)", (main_image_url or "").lower())
+    if match:
+        for prefix, name in _PLATE_CDN_EMIRATES:
+            if match.group(1).startswith(prefix):
+                return name
+    text = label or AUCTION_TYPE_LABELS.get(auction_type_id, "")
+    for name in _EMIRATE_NAMES:
+        if text.startswith(name):
+            return name
+    if "UAE Plates" in text or "Jet Ski" in text:
+        return "UAE"
+    return None
 
 
 def family_for_type(type_id: int, default: str = "other") -> str:

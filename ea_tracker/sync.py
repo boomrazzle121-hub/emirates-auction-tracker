@@ -206,6 +206,7 @@ def run_sync(
             # pending detail pages as skipped so they neither consume detail
             # fetches nor queue generated plate images.
             store.skip_details_for_families(DETAIL_SKIP_FAMILIES, now_iso)
+            store.backfill_plate_emirates()
 
         active_seen = len(seen_ids)
         obs_added += fin["ended"] + fin["removed"]

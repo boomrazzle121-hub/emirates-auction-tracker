@@ -17,6 +17,7 @@ from .config import (
     PARSER_VERSION,
     SCHEMA_VERSION,
     family_for_type,
+    plate_emirate,
 )
 from .models import (
     DetailSaveResult,
@@ -507,6 +508,21 @@ class Store:
             else:
                 removed += 1
         return {"ended": ended, "removed": removed}
+
+    def backfill_plate_emirates(self) -> int:
+        """Fill ``emirate`` on plate rows (their listing API omits ``EmirateName``)."""
+        rows = self.conn.execute(
+            "SELECT id, auction_type_id, main_image_url, emirate FROM items WHERE family LIKE 'plate%'"
+        ).fetchall()
+        updates = []
+        for row in rows:
+            value = plate_emirate(int(row["auction_type_id"]), row["main_image_url"])
+            if value and value != row["emirate"]:
+                updates.append((value, int(row["id"])))
+        if updates:
+            with self.conn:
+                self.conn.executemany("UPDATE items SET emirate = ? WHERE id = ?", updates)
+        return len(updates)
 
     # ------------------------------------------------------------------
     # Detail policy (plate families are fully described by listing data)

@@ -211,6 +211,35 @@ class SourceTests(unittest.TestCase):
         out = fetch_source(FakeHttp([_response({"unexpected": True}, 200)]), spec)
         self.assertEqual(out.status, "failed")
 
+    def test_plate_emirate_from_cdn_prefix_or_label(self):
+        from ea_tracker.config import plate_emirate
+
+        self.assertEqual(
+            plate_emirate(14, "https://cdn.emiratesauction.com/PLATES/fujns/300/H/69909.png"),
+            "Fujairah",
+        )
+        self.assertEqual(plate_emirate(58, "https://cdn.emiratesauction.com/PLATES/dxbns/300/P/4062.png"), "Dubai")
+        self.assertEqual(plate_emirate(58, "https://cdn.emiratesauction.com/PLATES/ajmns/300/D/2299.png"), "Ajman")
+        self.assertEqual(plate_emirate(14), "Fujairah")
+        self.assertEqual(plate_emirate(16), "Ras Al Khaimah")
+        self.assertEqual(plate_emirate(18), "Umm Al Quwain")
+        self.assertEqual(plate_emirate(23), "Sharjah")
+        self.assertEqual(plate_emirate(27), "Ajman")
+
+    def test_normalize_listing_item_populates_plate_emirate(self):
+        spec = SOURCE_BY_TYPE[14]
+        item = normalize_listing_item(
+            {
+                "Id": 273525,
+                "PlateNumber": 69909,
+                "PlateCode": "H",
+                "CurrentPriceStr": "7,400",
+                "MainImage": "https://cdn.emiratesauction.com/PLATES/fujns/300/H/69909.png",
+            },
+            spec,
+        )
+        self.assertEqual(item.emirate, "Fujairah")
+
 
 if __name__ == "__main__":
     unittest.main()

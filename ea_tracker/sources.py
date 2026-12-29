@@ -9,11 +9,13 @@ from typing import Any
 from .config import (
     API_BASE,
     BUY_NOW_TYPES,
+    PLATE_FAMILIES,
     PREVIOUS_PROPERTIES_SPEC,
     SOURCE_SPECS,
     WEB_BASE,
     SourceSpec,
     label_for_type,
+    plate_emirate,
 )
 from .models import ListingItem
 from .net import HttpClient
@@ -241,6 +243,8 @@ def normalize_listing_item(raw: dict[str, Any], spec: SourceSpec) -> ListingItem
         year = None
 
     emirate = as_scalar_str(raw.get("EmirateName"))
+    if not emirate and spec.family in PLATE_FAMILIES:
+        emirate = plate_emirate(type_id, main_image, spec.label)
     location = clean_inline(raw.get("Address"))
 
     # "Properties available for reopen" listing (IsPrevious=true): ended
