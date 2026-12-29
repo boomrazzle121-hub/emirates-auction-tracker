@@ -225,8 +225,8 @@ def export_all(store: Store, settings: Settings) -> dict[str, Any]:
                a.id AS asset_id, a.title AS document_title, a.filename, a.status, a.bytes,
                a.content_type, a.stored_path, a.source_url, a.download_url, a.downloaded_at
         FROM assets a JOIN items i ON i.id = a.item_id
-        WHERE i.family = 'properties' AND a.kind = 'document'
-        ORDER BY i.status DESC, i.id, a.position, a.id
+        WHERE i.family = 'properties' AND i.status = 'active' AND a.kind = 'document'
+        ORDER BY i.id, a.position, a.id
         """
     ).fetchall()
     reopen_rows = store.conn.execute(

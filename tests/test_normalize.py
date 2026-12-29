@@ -1,6 +1,7 @@
 import unittest
 
 from ea_tracker.normalize import (
+    absolute_url,
     clean_text,
     fallback_detail_url,
     full_size_image_url,
@@ -14,6 +15,12 @@ from ea_tracker.normalize import (
 
 
 class NormalizeTests(unittest.TestCase):
+    def test_absolute_url_strips_control_characters(self):
+        self.assertEqual(
+            absolute_url("/media/abc/doc.pdf/23449_Rent_report_Arabic\t.pdf"),
+            "https://www.emiratesauction.com/media/abc/doc.pdf/23449_Rent_report_Arabic.pdf",
+        )
+
     def test_parse_int(self):
         self.assertEqual(parse_int("67,700"), 67700)
         self.assertEqual(parse_int("101,912,036 AED"), 101912036)

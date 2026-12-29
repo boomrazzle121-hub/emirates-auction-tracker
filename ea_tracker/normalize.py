@@ -148,7 +148,9 @@ def as_scalar_str(value) -> str | None:
 def absolute_url(url: str | None, base: str = WEB_BASE) -> str | None:
     if not url:
         return None
-    u = str(url).strip()
+    # Some CMS document filenames contain stray tabs/newlines which urllib
+    # rejects as invalid URL control characters.
+    u = re.sub(r"[\x00-\x1f\x7f]", "", str(url)).strip()
     if not u:
         return None
     if u.startswith("//"):
