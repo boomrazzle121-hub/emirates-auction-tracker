@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "app_version": "1.0.0",
-  "generated_at": "2026-12-29T03:12:04Z",
+  "generated_at": "2026-12-29T03:22:23Z",
   "status": "ok",
   "database": {
-    "bytes": 16343040,
+    "bytes": 17694720,
     "total_items": 1804,
     "active_items": 1788,
     "items_by_status": {
@@ -13,12 +13,12 @@
       "removed": 3
     },
     "details_by_status": {
-      "ok": 636,
-      "pending": 840,
+      "ok": 696,
+      "pending": 780,
       "skipped": 326,
       "unavailable": 2
     },
-    "observations": 2052,
+    "observations": 2080,
     "active_by_family": {
       "vehicles": 1319,
       "surplus": 103,
@@ -106,34 +106,28 @@
     }
   },
   "assets": {
-    "downloaded_images": 613,
-    "downloaded_documents": 442,
-    "pending": 21404,
+    "downloaded_images": 660,
+    "downloaded_documents": 545,
+    "pending": 23030,
     "failed": 0,
-    "downloaded_bytes": 190210371,
+    "downloaded_bytes": 234763762,
     "by_kind_status": [
       {
         "kind": "document",
         "status": "downloaded",
-        "count": 442,
-        "bytes": 173240377
-      },
-      {
-        "kind": "document",
-        "status": "pending",
-        "count": 89,
-        "bytes": 0
+        "count": 545,
+        "bytes": 216625489
       },
       {
         "kind": "image",
         "status": "downloaded",
-        "count": 613,
-        "bytes": 16969994
+        "count": 660,
+        "bytes": 18138273
       },
       {
         "kind": "image",
         "status": "pending",
-        "count": 21315,
+        "count": 23030,
         "bytes": 0
       }
     ]
@@ -144,24 +138,24 @@
     "reopened": 0
   },
   "last_run": {
-    "id": 7,
-    "started_at": "2026-12-29T03:00:28Z",
-    "finished_at": "2026-12-29T03:12:04Z",
+    "id": 8,
+    "started_at": "2026-12-29T03:17:20Z",
+    "finished_at": "2026-12-29T03:22:23Z",
     "status": "ok",
     "mode": "sync",
     "exit_code": 0,
     "prev_active": 1788,
     "active_seen": 1788,
     "new_items": 0,
-    "observations_added": 68,
+    "observations_added": 28,
     "ended_count": 0,
     "removed_count": 0,
-    "details_ok": 120,
+    "details_ok": 60,
     "details_unavailable": 0,
     "details_errors": 0,
-    "assets_downloaded": 215,
-    "assets_failed": 5,
-    "bytes_downloaded": 88601476,
+    "assets_downloaded": 150,
+    "assets_failed": 0,
+    "bytes_downloaded": 44553391,
     "errors": [],
     "warnings": [],
     "summary": {
@@ -249,7 +243,7 @@
       "counts_at_snapshot": {
         "seen": 1788,
         "new_items": 0,
-        "observations_added": 68,
+        "observations_added": 28,
         "ended": 0,
         "removed": 0,
         "extended": 0,
@@ -269,11 +263,11 @@
         "reopened_total": 0
       },
       "details": {
-        "candidates": 120,
-        "ok": 120,
+        "candidates": 60,
+        "ok": 60,
         "unavailable": 0,
         "errors": 0,
-        "limit": 120,
+        "limit": 60,
         "refresh_days": 30
       },
       "retention": {
@@ -289,7 +283,7 @@
         "warnings": []
       },
       "storage_hygiene": {
-        "state_versions_deleted": 0
+        "state_versions_deleted": 1
       },
       "media": {
         "enabled": true,
@@ -303,15 +297,15 @@
           "plates_physical"
         ],
         "images_skipped_by_policy": 0,
-        "attempted": 220,
-        "downloaded": 215,
-        "failed": 5,
-        "bytes_downloaded": 88601476,
+        "attempted": 150,
+        "downloaded": 150,
+        "failed": 0,
+        "bytes_downloaded": 44553391,
         "budget_reached": true,
-        "max_files": 220,
+        "max_files": 150,
         "max_mb": 250
       },
-      "http_requests": 400,
+      "http_requests": 255,
       "app_version": "1.0.0",
       "parser_version": 1,
       "active_by_type_after": {
@@ -330,8 +324,8 @@
       "exports": {
         "items": 1804,
         "active_items": 1788,
-        "price_history": 2052,
-        "assets": 22459,
+        "price_history": 2080,
+        "assets": 24235,
         "property_documents": 119,
         "reopen_properties": 9
       }
