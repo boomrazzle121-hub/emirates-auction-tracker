@@ -24,8 +24,8 @@ DEFAULT_IMAGE_HEIGHT = 960
 DEFAULT_MEDIA_RETENTION_DAYS = 0  # 0 = keep downloaded media forever
 DEFAULT_MEDIA_ARCHIVE_CAP_GB = 8.5  # stop new media downloads near B2 free-tier limit; never delete
 DEFAULT_IMAGE_FORMAT = "avif"
-DEFAULT_IMAGE_QUALITY = 40
-DEFAULT_IMAGE_MAX_EDGE = 800
+DEFAULT_IMAGE_QUALITY = 25
+DEFAULT_IMAGE_MAX_EDGE = 480
 
 # Number-plate lots are fully described by the listing API (number, code,
 # pattern, price, bids). Their detail pages add nothing useful, and plate
@@ -99,7 +99,7 @@ class Settings:
     optimize_images: bool = True
     image_format: str = DEFAULT_IMAGE_FORMAT  # "avif" (smallest) or "webp" (legacy fallback)
     image_max_edge: int = DEFAULT_IMAGE_MAX_EDGE  # longest stored edge in pixels; 0 = keep dimensions
-    image_quality: int = DEFAULT_IMAGE_QUALITY  # 1-100; AVIF 40 at 800px is a compact, monitor-friendly permanent archive
+    image_quality: int = DEFAULT_IMAGE_QUALITY  # 1-100; AVIF 25 at 480px keeps a compact permanent archive
     # Days to keep stored media after a lot ends/removes (0 = keep forever).
     # Only applied when object storage is configured; text history is always kept.
     media_retention_days: int = DEFAULT_MEDIA_RETENTION_DAYS
