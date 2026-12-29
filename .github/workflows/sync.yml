@@ -251,14 +251,19 @@ jobs:
             echo "No changes to commit."
             exit 0
           fi
-          git commit -m "chore(data): sync $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
           for attempt in 1 2 3; do
-            if git pull --rebase --autostash origin "$GITHUB_REF_NAME"; then
-              if git push origin "HEAD:$GITHUB_REF_NAME"; then
-                exit 0
-              fi
-            else
-              git rebase --abort 2>/dev/null || true
+            # A queued run can start right after another sync pushed health.json.
+            # Rebasing conflicts on that file, so re-base this run's fresh outputs
+            # directly on top of the latest main instead (never overwriting other
+            # files that landed meanwhile).
+            git fetch origin "$GITHUB_REF_NAME"
+            git reset --mixed "FETCH_HEAD" >/dev/null
+            git add -f "${existing[@]}"
+            if ! git diff --cached --quiet; then
+              git commit -m "chore(data): sync $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
+            fi
+            if git push origin "HEAD:$GITHUB_REF_NAME"; then
+              exit 0
             fi
             echo "Push attempt $attempt failed; retrying in 5s..."
             sleep 5
