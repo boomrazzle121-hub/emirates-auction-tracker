@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "app_version": "1.0.0",
-  "generated_at": "2026-12-29T04:09:19Z",
+  "generated_at": "2026-12-29T04:32:27Z",
   "status": "ok",
   "database": {
-    "bytes": 31625216,
+    "bytes": 33099776,
     "total_items": 1804,
     "active_items": 1788,
     "items_by_status": {
@@ -17,7 +17,7 @@
       "skipped": 326,
       "unavailable": 2
     },
-    "observations": 2092,
+    "observations": 2113,
     "active_by_family": {
       "vehicles": 1319,
       "surplus": 103,
@@ -105,34 +105,28 @@
     }
   },
   "assets": {
-    "downloaded_images": 660,
-    "downloaded_documents": 545,
-    "pending": 46931,
+    "downloaded_images": 894,
+    "downloaded_documents": 911,
+    "pending": 46331,
     "failed": 0,
-    "downloaded_bytes": 234763762,
+    "downloaded_bytes": 383038965,
     "by_kind_status": [
       {
         "kind": "document",
         "status": "downloaded",
-        "count": 545,
-        "bytes": 216625489
-      },
-      {
-        "kind": "document",
-        "status": "pending",
-        "count": 366,
-        "bytes": 0
+        "count": 911,
+        "bytes": 361862553
       },
       {
         "kind": "image",
         "status": "downloaded",
-        "count": 660,
-        "bytes": 18138273
+        "count": 894,
+        "bytes": 21176412
       },
       {
         "kind": "image",
         "status": "pending",
-        "count": 46565,
+        "count": 46331,
         "bytes": 0
       }
     ]
@@ -143,24 +137,24 @@
     "reopened": 0
   },
   "last_run": {
-    "id": 9,
-    "started_at": "2026-12-29T03:51:12Z",
-    "finished_at": "2026-12-29T04:09:19Z",
+    "id": 10,
+    "started_at": "2026-12-29T04:13:19Z",
+    "finished_at": "2026-12-29T04:32:27Z",
     "status": "ok",
     "mode": "sync",
     "exit_code": 0,
     "prev_active": 1788,
     "active_seen": 1788,
     "new_items": 0,
-    "observations_added": 12,
+    "observations_added": 21,
     "ended_count": 0,
     "removed_count": 0,
-    "details_ok": 780,
+    "details_ok": 0,
     "details_unavailable": 0,
     "details_errors": 0,
-    "assets_downloaded": 0,
+    "assets_downloaded": 600,
     "assets_failed": 0,
-    "bytes_downloaded": 0,
+    "bytes_downloaded": 148275203,
     "errors": [],
     "warnings": [],
     "summary": {
@@ -248,7 +242,7 @@
       "counts_at_snapshot": {
         "seen": 1788,
         "new_items": 0,
-        "observations_added": 12,
+        "observations_added": 21,
         "ended": 0,
         "removed": 0,
         "extended": 0,
@@ -268,25 +262,51 @@
         "reopened_total": 0
       },
       "details": {
-        "candidates": 780,
-        "ok": 780,
+        "candidates": 0,
+        "ok": 0,
         "unavailable": 0,
         "errors": 0,
-        "limit": 0,
+        "limit": 300,
         "refresh_days": 30
       },
       "retention": {
         "retention_days": 0,
-        "skipped_reason": "media disabled"
+        "skipped_reason": "disabled",
+        "expired_items": 0,
+        "dropped_unfinished_assets": 0,
+        "deleted_objects": 0,
+        "freed_bytes": 0,
+        "kept_shared_objects": 0,
+        "removed_downloaded_assets": 0,
+        "failed_objects": 0,
+        "warnings": []
       },
       "storage_hygiene": {
         "state_versions_deleted": 0
       },
       "media": {
-        "enabled": false,
-        "reason": "disabled by configuration"
+        "enabled": true,
+        "image_mode": "all",
+        "image_format": "avif",
+        "image_quality": 40,
+        "image_max_edge": 800,
+        "skip_image_families": [
+          "plates_buy_now",
+          "plates_online",
+          "plates_physical"
+        ],
+        "images_skipped_by_policy": 0,
+        "attempted": 600,
+        "downloaded": 600,
+        "failed": 0,
+        "bytes_downloaded": 148275203,
+        "budget_reached": true,
+        "max_files": 600,
+        "max_mb": 250,
+        "archive_cap_gb": 8.5,
+        "stored_media_bytes": 383038965
       },
-      "http_requests": 825,
+      "http_requests": 645,
       "app_version": "1.0.0",
       "parser_version": 1,
       "active_by_type_after": {
@@ -305,7 +325,7 @@
       "exports": {
         "items": 1804,
         "active_items": 1788,
-        "price_history": 2092,
+        "price_history": 2113,
         "assets": 48136,
         "property_documents": 119,
         "reopen_properties": 9
