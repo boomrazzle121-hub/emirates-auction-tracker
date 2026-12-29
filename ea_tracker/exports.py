@@ -52,6 +52,7 @@ ITEMS_COLUMNS = [
     "url",
     "main_image_url",
     "description",
+    "document_titles",
 ]
 
 _ITEMS_SELECT = """
@@ -107,6 +108,36 @@ ASSET_COLUMNS = [
     "download_url",
     "downloaded_at",
     "last_error",
+]
+
+
+PROPERTY_DOCUMENT_COLUMNS = [
+    "item_id",
+    "lot_id",
+    "item_status",
+    "title",
+    "subtitle",
+    "emirate",
+    "location",
+    "current_price",
+    "currency",
+    "bids",
+    "ends_at",
+    "url",
+    "description",
+    "detail_status",
+    "detail_fetched_at",
+    "asset_id",
+    "document_title",
+    "filename",
+    "status",
+    "bytes",
+    "content_type",
+    "stored_path",
+    "public_url",
+    "source_url",
+    "download_url",
+    "downloaded_at",
 ]
 
 
@@ -172,6 +203,32 @@ def export_all(store: Store, settings: Settings) -> dict[str, Any]:
         ORDER BY a.item_id, a.kind, a.position, a.id
         """
     ).fetchall()
+    doc_titles_by_item: dict[int, list[str]] = {}
+    for row in asset_rows_raw:
+        if row["kind"] == "document" and row["title"]:
+            titles = doc_titles_by_item.setdefault(int(row["item_id"]), [])
+            if row["title"] not in titles:
+                titles.append(row["title"])
+    item_rows = [
+        dict(r) | {"document_titles": ", ".join(doc_titles_by_item.get(int(r["item_id"]), []))}
+        for r in item_rows
+    ]
+    active_rows = [
+        dict(r) | {"document_titles": ", ".join(doc_titles_by_item.get(int(r["item_id"]), []))}
+        for r in active_rows
+    ]
+    property_doc_rows_raw = store.conn.execute(
+        """
+        SELECT i.id AS item_id, i.lot_id, i.status AS item_status, i.title, i.subtitle,
+               i.emirate, i.location, i.current_price, i.currency, i.bids, i.ends_at, i.url,
+               i.description, i.detail_status, i.detail_fetched_at,
+               a.id AS asset_id, a.title AS document_title, a.filename, a.status, a.bytes,
+               a.content_type, a.stored_path, a.source_url, a.download_url, a.downloaded_at
+        FROM assets a JOIN items i ON i.id = a.item_id
+        WHERE i.family = 'properties' AND a.kind = 'document'
+        ORDER BY i.status DESC, i.id, a.position, a.id
+        """
+    ).fetchall()
     reopen_rows = store.conn.execute(
         """
         SELECT r.id AS episode_id, r.item_id, r.auction_type_id, r.lot_id, i.title,
@@ -183,17 +240,26 @@ def export_all(store: Store, settings: Settings) -> dict[str, Any]:
         """
     ).fetchall()
     public_base = settings.media_public_url.rstrip("/")
-    asset_rows = []
-    for row in asset_rows_raw:
-        d = dict(row)
-        d["public_url"] = f"{public_base}/{d['stored_path']}" if public_base and d.get("stored_path") else None
-        asset_rows.append(d)
+
+    def with_public_url(rows):
+        out = []
+        for row in rows:
+            d = dict(row)
+            d["public_url"] = f"{public_base}/{d['stored_path']}" if public_base and d.get("stored_path") else None
+            out.append(d)
+        return out
+
+    asset_rows = with_public_url(asset_rows_raw)
+    property_doc_rows = with_public_url(property_doc_rows_raw)
 
     counts = {
         "items": _write_csv(out_dir / "items.csv", ITEMS_COLUMNS, item_rows),
         "active_items": _write_csv(out_dir / "active_items.csv", ITEMS_COLUMNS, active_rows),
         "price_history": _write_csv(out_dir / "price_history.csv", HISTORY_COLUMNS, hist_rows),
         "assets": _write_csv(out_dir / "assets.csv", ASSET_COLUMNS, asset_rows),
+        "property_documents": _write_csv(
+            out_dir / "property_documents.csv", PROPERTY_DOCUMENT_COLUMNS, property_doc_rows
+        ),
         "reopen_properties": _write_csv(out_dir / "reopen_properties.csv", REOPEN_COLUMNS, reopen_rows),
     }
     return counts

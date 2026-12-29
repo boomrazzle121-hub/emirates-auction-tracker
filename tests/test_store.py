@@ -420,6 +420,50 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(rows[0]["item_status"], "ended")
         self.assertEqual(rows[0]["close_reason"], "")
 
+    def test_enrich_candidates_prioritizes_properties_and_refreshes_weekly(self):
+        now = datetime(2026, 12, 29, 2, 0, tzinfo=timezone.utc)
+        self.store.upsert_listing(
+            listing(type_id=4, lot="10", ends_at="2026-12-29T03:00:00Z"),
+            "2026-12-29T00:00:00Z",
+        )
+        self.store.upsert_listing(
+            listing(type_id=9, lot="23467", ends_at="2027-03-01T14:00:00Z", family="properties"),
+            "2026-12-29T00:00:00Z",
+        )
+        rows = self.store.enrich_candidates(now, 30, 1)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["family"], "properties")
+
+        # A property detail fetched 10 days ago is refreshed even when the
+        # general refresh window is 30 days, so newly added documents appear.
+        with self.store.conn:
+            self.store.save_detail(detail(), "https://example.test/p/23467", "2026-12-19T00:00:00Z")
+        rows = self.store.enrich_candidates(now, 30, 10)
+        self.assertEqual([r["lot_id"] for r in rows], ["23467", "10"])
+
+    def test_exports_include_property_documents_and_titles(self):
+        import csv
+        from ea_tracker.config import Settings
+        from ea_tracker.exports import export_all
+
+        self.store.upsert_listing(
+            listing(type_id=9, lot="23467", family="properties"),
+            "2026-12-29T00:00:00Z",
+        )
+        with self.store.conn:
+            self.store.save_detail(detail(docs=2), "https://example.test/p/23467", "2026-12-29T00:00:00Z")
+        settings = Settings(data_dir=Path(self.tmp.name))
+        counts = export_all(self.store, settings)
+        self.assertEqual(counts["property_documents"], 2)
+        with (settings.exports_dir / "property_documents.csv").open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["description"], "Useful description")
+        self.assertEqual(rows[0]["document_title"], "Report")
+        with (settings.exports_dir / "active_items.csv").open(encoding="utf-8", newline="") as handle:
+            active = list(csv.DictReader(handle))
+        self.assertEqual(active[0]["document_titles"], "Report")
+
 
 if __name__ == "__main__":
     unittest.main()

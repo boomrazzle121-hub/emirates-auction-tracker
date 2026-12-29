@@ -728,11 +728,20 @@ class Store:
     # ------------------------------------------------------------------
     def enrich_candidates(self, now: datetime, refresh_days: int, limit: int) -> list[sqlite3.Row]:
         cutoff = to_utc_iso(now - timedelta(days=max(0, int(refresh_days))))
+        # Properties are few (~50) but carry documents and descriptions that the
+        # listing API lacks, and their long end dates push them behind vehicles in
+        # an ends-at ordering. Give them first claim on the detail budget and
+        # re-check them at least weekly so later-added documents appear.
+        prop_cutoff = to_utc_iso(now - timedelta(days=min(max(0, int(refresh_days)), 7)))
         refresh_clause = ""
         params: list[Any] = []
         if refresh_days > 0:
-            refresh_clause = " OR (detail_status = 'ok' AND (detail_fetched_at IS NULL OR detail_fetched_at < ?))"
-            params.append(cutoff)
+            refresh_clause = (
+                " OR (family = 'properties' AND detail_status = 'ok' "
+                "AND (detail_fetched_at IS NULL OR detail_fetched_at < ?))"
+                " OR (detail_status = 'ok' AND (detail_fetched_at IS NULL OR detail_fetched_at < ?))"
+            )
+            params.extend([prop_cutoff, cutoff])
         sql = f"""
             SELECT * FROM items
             WHERE status = 'active' AND (
@@ -740,6 +749,7 @@ class Store:
                 OR (detail_status = 'error' AND detail_attempts < 3){refresh_clause}
             )
             ORDER BY
+                CASE WHEN family = 'properties' THEN 0 ELSE 1 END,
                 CASE detail_status WHEN 'pending' THEN 0 WHEN 'error' THEN 1 ELSE 2 END,
                 CASE WHEN ends_at IS NULL THEN 1 ELSE 0 END,
                 ends_at ASC, id ASC
