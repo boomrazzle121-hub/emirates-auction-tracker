@@ -1,27 +1,27 @@
 {
   "schema_version": 1,
   "app_version": "1.0.0",
-  "generated_at": "2026-12-29T21:35:13Z",
+  "generated_at": "2026-12-30T03:03:59Z",
   "status": "ok",
   "database": {
-    "bytes": 36380672,
+    "bytes": 36618240,
     "total_items": 1939,
-    "active_items": 1350,
+    "active_items": 1345,
     "items_by_status": {
-      "active": 1350,
-      "ended": 579,
-      "removed": 10
+      "active": 1345,
+      "ended": 581,
+      "removed": 13
     },
     "details_by_status": {
       "ok": 1593,
       "skipped": 344,
       "unavailable": 2
     },
-    "observations": 3832,
+    "observations": 4033,
     "active_by_family": {
-      "vehicles": 815,
+      "vehicles": 813,
       "surplus": 160,
-      "plates_buy_now": 283,
+      "plates_buy_now": 280,
       "properties": 48,
       "plates_online": 44
     },
@@ -30,19 +30,13 @@
         "auction_type_id": 4,
         "family": "vehicles",
         "label": "Vehicles & Machinery",
-        "count": 815
+        "count": 813
       },
       {
         "auction_type_id": 5,
         "family": "surplus",
         "label": "General Items",
         "count": 68
-      },
-      {
-        "auction_type_id": 16,
-        "family": "plates_buy_now",
-        "label": "Ras Al Khaimah Plates Buy Now",
-        "count": 65
       },
       {
         "auction_type_id": 41,
@@ -55,6 +49,12 @@
         "family": "plates_buy_now",
         "label": "Ajman Plates Buy Now",
         "count": 63
+      },
+      {
+        "auction_type_id": 16,
+        "family": "plates_buy_now",
+        "label": "Ras Al Khaimah Plates Buy Now",
+        "count": 62
       },
       {
         "auction_type_id": 23,
@@ -111,11 +111,11 @@
     }
   },
   "assets": {
-    "downloaded_images": 2048,
+    "downloaded_images": 2646,
     "downloaded_documents": 956,
-    "pending": 47651,
+    "pending": 47053,
     "failed": 0,
-    "downloaded_bytes": 410982661,
+    "downloaded_bytes": 412139283,
     "by_kind_status": [
       {
         "kind": "document",
@@ -126,13 +126,13 @@
       {
         "kind": "image",
         "status": "downloaded",
-        "count": 2048,
-        "bytes": 23722421
+        "count": 2646,
+        "bytes": 24879043
       },
       {
         "kind": "image",
         "status": "pending",
-        "count": 47651,
+        "count": 47053,
         "bytes": 0
       }
     ]
@@ -143,24 +143,24 @@
     "reopened": 0
   },
   "last_run": {
-    "id": 14,
-    "started_at": "2026-12-29T21:13:58Z",
-    "finished_at": "2026-12-29T21:35:13Z",
+    "id": 15,
+    "started_at": "2026-12-30T02:41:26Z",
+    "finished_at": "2026-12-30T03:03:59Z",
     "status": "ok",
     "mode": "sync",
     "exit_code": 0,
     "prev_active": 1348,
-    "active_seen": 1347,
-    "new_items": 3,
-    "observations_added": 37,
+    "active_seen": 1345,
+    "new_items": 0,
+    "observations_added": 163,
     "ended_count": 0,
-    "removed_count": 1,
-    "details_ok": 15,
+    "removed_count": 3,
+    "details_ok": 0,
     "details_unavailable": 0,
     "details_errors": 0,
-    "assets_downloaded": 599,
-    "assets_failed": 1,
-    "bytes_downloaded": 15608916,
+    "assets_downloaded": 598,
+    "assets_failed": 2,
+    "bytes_downloaded": 1156622,
     "errors": [],
     "warnings": [],
     "summary": {
@@ -170,8 +170,8 @@
           "family": "vehicles",
           "auction_type_id": 4,
           "label": "Vehicles & Machinery",
-          "seen": 815,
-          "total_count": 815
+          "seen": 813,
+          "total_count": 813
         },
         {
           "family": "properties",
@@ -253,11 +253,11 @@
       ],
       "problem_sources": [],
       "counts_at_snapshot": {
-        "seen": 1347,
-        "new_items": 3,
-        "observations_added": 37,
+        "seen": 1345,
+        "new_items": 0,
+        "observations_added": 163,
         "ended": 0,
-        "removed": 1,
+        "removed": 3,
         "extended": 0,
         "reopened": 0
       },
@@ -275,8 +275,8 @@
         "reopened_total": 0
       },
       "details": {
-        "candidates": 15,
-        "ok": 15,
+        "candidates": 0,
+        "ok": 0,
         "unavailable": 0,
         "errors": 0,
         "limit": 300,
@@ -310,24 +310,24 @@
         ],
         "images_skipped_by_policy": 0,
         "attempted": 600,
-        "downloaded": 599,
-        "failed": 1,
-        "bytes_downloaded": 15608916,
+        "downloaded": 598,
+        "failed": 2,
+        "bytes_downloaded": 1156622,
         "budget_reached": true,
         "max_files": 600,
         "max_mb": 250,
         "archive_cap_gb": 8.5,
-        "stored_media_bytes": 410982661
+        "stored_media_bytes": 412139283
       },
-      "http_requests": 659,
+      "http_requests": 644,
       "app_version": "1.0.0",
       "parser_version": 1,
       "active_by_type_after": {
-        "4": 815,
+        "4": 813,
         "5": 68,
         "9": 48,
         "14": 44,
-        "16": 65,
+        "16": 62,
         "18": 53,
         "23": 58,
         "27": 63,
@@ -338,8 +338,8 @@
       },
       "exports": {
         "items": 1939,
-        "active_items": 1350,
-        "price_history": 3832,
+        "active_items": 1345,
+        "price_history": 4033,
         "assets": 50655,
         "property_documents": 113,
         "reopen_properties": 9
