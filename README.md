@@ -233,7 +233,15 @@ The bucket stays private and no PDF is publicly reachable. To browse covers and 
 python scripts/view_media.py        # or double-click view-archive.bat on Windows
 ```
 
-then open http://127.0.0.1:8765/. The viewer downloads `state/ea.sqlite` from B2 on start (and refreshes it hourly), lists archived covers and documents with search/family/status filters, and redirects each click to a short-lived (1 hour) signed B2 URL, so PDFs and covers open directly in the browser without exposing the bucket. Credentials come from `SECRETS.local.md` (gitignored) or `S3_*` environment variables. Options: `--port 9000`, `--cache-minutes 10`, `--db <path>`. The viewer is read-only and never modifies the bucket or the database.
+then open http://127.0.0.1:8765/ (if the viewer is already running, `view-archive.bat` just opens the tab). The viewer downloads `state/ea.sqlite` from B2 on start and refreshes it hourly.
+
+- **Tabs**: All items, Properties, Spaces For Rent, Number Plates, Vehicles & Machinery, General Items, With Documents, each with a live count.
+- **Filters**: section, emirate (Abu Dhabi, Dubai, Sharjah, Ajman, Umm Al Quwain, Ras Al Khaimah, Fujairah), auction type grouped like Emirates Auction, status (active / ended / removed), sort, and "with documents only". The search box covers title, description, plate code/number, emirate, make/model, lot ID and document names.
+- **Sort**: default "Emirates Auction order" (category, active before ended, plates by emirate then code then number then ending soonest, ended by most recent end); other options are ending soonest, newest, price low→high, price high→low, title A–Z. Lots are laid out as cards (number plates as a plate/emirate/price/bids/status table), 24 per page.
+- **Lot pages** (`/item/<id>`) own the lot's cover, full description, documents table (name, size, Open), price/bids/status facts, all stored details, and a link to the original listing.
+- **Signed links**: every cover and document opens through a 1-hour signed B2 URL (`/asset/<id>` redirects), so PDFs open directly in the browser while the bucket stays private. Only downloaded assets are served; skipped images return 404.
+
+Credentials come from `SECRETS.local.md` (gitignored) or `S3_*` environment variables. Options: `--port 9000`, `--cache-minutes 10`, `--db <path>`. The viewer is read-only and never modifies the bucket or the database.
 
 ### Backups and restore
 
