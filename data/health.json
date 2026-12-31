@@ -1,15 +1,15 @@
 {
   "schema_version": 1,
   "app_version": "1.0.0",
-  "generated_at": "2026-12-30T19:54:42Z",
+  "generated_at": "2026-12-31T00:14:28Z",
   "status": "ok",
   "database": {
-    "bytes": 41009152,
+    "bytes": 41181184,
     "total_items": 2157,
-    "active_items": 997,
+    "active_items": 993,
     "items_by_status": {
-      "active": 997,
-      "ended": 1144,
+      "active": 993,
+      "ended": 1148,
       "removed": 16
     },
     "details_by_status": {
@@ -17,13 +17,14 @@
       "skipped": 356,
       "unavailable": 2
     },
-    "observations": 5472,
+    "observations": 5630,
     "active_by_family": {
       "vehicles": 422,
-      "surplus": 211,
+      "surplus": 201,
       "plates_buy_now": 278,
       "plates_online": 55,
-      "properties": 31
+      "properties": 31,
+      "rentals": 6
     },
     "active_by_type": [
       {
@@ -42,7 +43,7 @@
         "auction_type_id": 5,
         "family": "surplus",
         "label": "General Items",
-        "count": 68
+        "count": 64
       },
       {
         "auction_type_id": 27,
@@ -94,7 +95,7 @@
       },
       {
         "auction_type_id": 39,
-        "family": "surplus",
+        "family": "rentals",
         "label": "Spaces For Rent",
         "count": 6
       }
@@ -102,6 +103,7 @@
     "family_labels": {
       "vehicles": "Vehicles & Machinery",
       "properties": "Properties",
+      "rentals": "Spaces For Rent",
       "surplus": "General Items & Special Auctions",
       "plates_online": "Number Plates - Online",
       "plates_buy_now": "Number Plates - Buy Now",
@@ -111,11 +113,11 @@
     }
   },
   "assets": {
-    "downloaded_images": 3701,
+    "downloaded_images": 89,
     "downloaded_documents": 1100,
-    "pending": 51232,
-    "failed": 1,
-    "downloaded_bytes": 469409107,
+    "pending": 0,
+    "failed": 0,
+    "downloaded_bytes": 442660729,
     "by_kind_status": [
       {
         "kind": "document",
@@ -126,19 +128,13 @@
       {
         "kind": "image",
         "status": "downloaded",
-        "count": 3701,
-        "bytes": 26986222
+        "count": 89,
+        "bytes": 237844
       },
       {
         "kind": "image",
-        "status": "failed",
-        "count": 1,
-        "bytes": 0
-      },
-      {
-        "kind": "image",
-        "status": "pending",
-        "count": 51232,
+        "status": "skipped",
+        "count": 54845,
         "bytes": 0
       }
     ]
@@ -149,28 +145,28 @@
     "reopened": 0
   },
   "last_run": {
-    "id": 17,
-    "started_at": "2026-12-30T19:29:43Z",
-    "finished_at": "2026-12-30T19:54:42Z",
+    "id": 18,
+    "started_at": "2026-12-31T00:13:58Z",
+    "finished_at": "2026-12-31T00:14:28Z",
     "status": "ok",
     "mode": "sync",
     "exit_code": 0,
-    "prev_active": 1508,
-    "active_seen": 997,
-    "new_items": 58,
-    "observations_added": 822,
-    "ended_count": 566,
-    "removed_count": 3,
-    "details_ok": 46,
+    "prev_active": 993,
+    "active_seen": 993,
+    "new_items": 0,
+    "observations_added": 148,
+    "ended_count": 0,
+    "removed_count": 0,
+    "details_ok": 0,
     "details_unavailable": 0,
     "details_errors": 0,
-    "assets_downloaded": 600,
+    "assets_downloaded": 0,
     "assets_failed": 0,
-    "bytes_downloaded": 33856725,
+    "bytes_downloaded": 0,
     "errors": [],
     "warnings": [],
     "summary": {
-      "prev_active": 1508,
+      "prev_active": 993,
       "active_sources": [
         {
           "family": "vehicles",
@@ -190,11 +186,11 @@
           "family": "surplus",
           "auction_type_id": 5,
           "label": "General Items",
-          "seen": 68,
-          "total_count": 68
+          "seen": 64,
+          "total_count": 64
         },
         {
-          "family": "surplus",
+          "family": "rentals",
           "auction_type_id": 39,
           "label": "Spaces For Rent",
           "seen": 6,
@@ -259,12 +255,12 @@
       ],
       "problem_sources": [],
       "counts_at_snapshot": {
-        "seen": 997,
-        "new_items": 58,
-        "observations_added": 822,
-        "ended": 566,
-        "removed": 3,
-        "extended": 4,
+        "seen": 993,
+        "new_items": 0,
+        "observations_added": 148,
+        "ended": 0,
+        "removed": 0,
+        "extended": 0,
         "reopened": 0
       },
       "property_reopen": {
@@ -281,56 +277,30 @@
         "reopened_total": 0
       },
       "details": {
-        "candidates": 46,
-        "ok": 46,
+        "candidates": 0,
+        "ok": 0,
         "unavailable": 0,
         "errors": 0,
-        "limit": 300,
+        "limit": 0,
         "refresh_days": 30
       },
       "retention": {
         "retention_days": 0,
-        "skipped_reason": "disabled",
-        "expired_items": 0,
-        "dropped_unfinished_assets": 0,
-        "deleted_objects": 0,
-        "freed_bytes": 0,
-        "kept_shared_objects": 0,
-        "removed_downloaded_assets": 0,
-        "failed_objects": 0,
-        "warnings": []
+        "skipped_reason": "media disabled"
       },
       "storage_hygiene": {
         "state_versions_deleted": 0
       },
       "media": {
-        "enabled": true,
-        "image_mode": "all",
-        "image_format": "avif",
-        "image_quality": 20,
-        "image_max_edge": 360,
-        "skip_image_families": [
-          "plates_buy_now",
-          "plates_online",
-          "plates_physical"
-        ],
-        "images_skipped_by_policy": 0,
-        "attempted": 600,
-        "downloaded": 600,
-        "failed": 0,
-        "bytes_downloaded": 33856725,
-        "budget_reached": true,
-        "max_files": 600,
-        "max_mb": 250,
-        "archive_cap_gb": 8.5,
-        "stored_media_bytes": 469409107
+        "enabled": false,
+        "reason": "disabled by configuration"
       },
-      "http_requests": 690,
+      "http_requests": 44,
       "app_version": "1.0.0",
       "parser_version": 1,
       "active_by_type_after": {
         "4": 422,
-        "5": 68,
+        "5": 64,
         "9": 31,
         "14": 44,
         "16": 62,
@@ -344,8 +314,8 @@
       },
       "exports": {
         "items": 2157,
-        "active_items": 997,
-        "price_history": 5472,
+        "active_items": 993,
+        "price_history": 5630,
         "assets": 56034,
         "property_documents": 79,
         "reopen_properties": 9
@@ -360,9 +330,13 @@
     "image_quality": 20,
     "image_max_edge": 360,
     "skip_image_families": [
+      "asset",
+      "mobiles",
       "plates_buy_now",
       "plates_online",
-      "plates_physical"
+      "plates_physical",
+      "surplus",
+      "vehicles"
     ]
   }
 }
