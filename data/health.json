@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "app_version": "1.0.0",
-  "generated_at": "2026-12-31T00:14:28Z",
+  "generated_at": "2026-12-31T01:02:54Z",
   "status": "ok",
   "database": {
     "bytes": 41181184,
@@ -17,7 +17,7 @@
       "skipped": 356,
       "unavailable": 2
     },
-    "observations": 5630,
+    "observations": 5649,
     "active_by_family": {
       "vehicles": 422,
       "surplus": 201,
@@ -145,16 +145,16 @@
     "reopened": 0
   },
   "last_run": {
-    "id": 18,
-    "started_at": "2026-12-31T00:13:58Z",
-    "finished_at": "2026-12-31T00:14:28Z",
+    "id": 19,
+    "started_at": "2026-12-31T01:02:22Z",
+    "finished_at": "2026-12-31T01:02:54Z",
     "status": "ok",
     "mode": "sync",
     "exit_code": 0,
     "prev_active": 993,
     "active_seen": 993,
     "new_items": 0,
-    "observations_added": 148,
+    "observations_added": 19,
     "ended_count": 0,
     "removed_count": 0,
     "details_ok": 0,
@@ -257,7 +257,7 @@
       "counts_at_snapshot": {
         "seen": 993,
         "new_items": 0,
-        "observations_added": 148,
+        "observations_added": 19,
         "ended": 0,
         "removed": 0,
         "extended": 0,
@@ -281,19 +281,49 @@
         "ok": 0,
         "unavailable": 0,
         "errors": 0,
-        "limit": 0,
+        "limit": 300,
         "refresh_days": 30
       },
       "retention": {
         "retention_days": 0,
-        "skipped_reason": "media disabled"
+        "skipped_reason": "disabled",
+        "expired_items": 0,
+        "dropped_unfinished_assets": 0,
+        "deleted_objects": 0,
+        "freed_bytes": 0,
+        "kept_shared_objects": 0,
+        "removed_downloaded_assets": 0,
+        "failed_objects": 0,
+        "warnings": []
       },
       "storage_hygiene": {
         "state_versions_deleted": 0
       },
       "media": {
-        "enabled": false,
-        "reason": "disabled by configuration"
+        "enabled": true,
+        "image_mode": "cover",
+        "image_format": "avif",
+        "image_quality": 20,
+        "image_max_edge": 360,
+        "skip_image_families": [
+          "asset",
+          "mobiles",
+          "plates_buy_now",
+          "plates_online",
+          "plates_physical",
+          "surplus",
+          "vehicles"
+        ],
+        "images_skipped_by_policy": 0,
+        "attempted": 0,
+        "downloaded": 0,
+        "failed": 0,
+        "bytes_downloaded": 0,
+        "budget_reached": false,
+        "max_files": 600,
+        "max_mb": 250,
+        "archive_cap_gb": 8.5,
+        "stored_media_bytes": 442660729
       },
       "http_requests": 44,
       "app_version": "1.0.0",
@@ -315,7 +345,7 @@
       "exports": {
         "items": 2157,
         "active_items": 993,
-        "price_history": 5630,
+        "price_history": 5649,
         "assets": 56034,
         "property_documents": 79,
         "reopen_properties": 9
