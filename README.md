@@ -225,6 +225,16 @@ When you later add the `S3_*` secrets, the first storage-enabled run seeds `stat
 
 The database and bucket stay consistent across runs: new media is uploaded before the database that references it, and retention deletes an object only after confirming no active or recently ended lot still references the same content-addressed path, then removes the asset rows. A failed delete leaves the rows in place and is retried on the next run.
 
+### Local viewer (private bucket)
+
+The bucket stays private and no PDF is publicly reachable. To browse covers and documents anytime on this machine:
+
+```
+python scripts/view_media.py        # or double-click view-archive.bat on Windows
+```
+
+then open http://127.0.0.1:8765/. The viewer downloads `state/ea.sqlite` from B2 on start (and refreshes it hourly), lists archived covers and documents with search/family/status filters, and redirects each click to a short-lived (1 hour) signed B2 URL, so PDFs and covers open directly in the browser without exposing the bucket. Credentials come from `SECRETS.local.md` (gitignored) or `S3_*` environment variables. Options: `--port 9000`, `--cache-minutes 10`, `--db <path>`. The viewer is read-only and never modifies the bucket or the database.
+
 ### Backups and restore
 
 - `backup.yml` runs weekly, verifies `PRAGMA integrity_check` and a non-zero item count, writes gzipped `state/backups/ea-YYYY-MM-DD.sqlite.gz`, and keeps the 4 newest copies (about a month). It also permanently deletes older backup keys and noncurrent versions, so hidden versions cannot accumulate. You can run it on demand from the Actions tab.
@@ -247,9 +257,9 @@ Media is the only large cost driver. Live samples across families (before retent
 - Properties: 9–100 photos (about 43) plus 0–5 documents per lot.
 - General/surplus items: 16–224 photos, some with a PDF; plates: one photo, no documents.
 
-At WebP 960 px q78 (~45–55 KB/image), full galleries + documents cost ~2.5–3 GB/week. AVIF 960 px q50 (~33–40 KB/image) cut that to ~1.5–2 GB/week; AVIF 800 px q40 (~17–19 KB/image) cut it again to ~0.9–1.3 GB/week. The selected permanent-archive default is AVIF 360 px q20 (~2.1–2.2 KB/image; plate images skipped), so new-lot media is roughly **~0.6–0.9 GB/week** including documents — now overwhelmingly dominated by PDF sizes — or ~0.4–0.5 GB/week in `cover` mode.
+At WebP 960 px q78 (~45–55 KB/image), full galleries + documents cost ~2.5–3 GB/week. AVIF 960 px q50 (~33–40 KB/image) cut that to ~1.5–2 GB/week; AVIF 800 px q40 (~17–19 KB/image) cut it again to ~0.9–1.3 GB/week. The selected permanent-archive default stores only AVIF 360 px q20 covers for properties and rentals (~1.5–4 KB each; ~0.2 MB/day total), so **documents (PDFs) are effectively the only growth driver**. Measured after the first cleanup: 1,100 unique PDFs = 442 MB logical / 391 MB on B2 (1,042 media objects), 833 vehicle inspection reports at ~357 KB average (68% of bytes), 205 property documents at ~520 KB average, 61 general-item attachments (one 8 MB). Active lots then held 108 MB of PDFs over ~100 lots; auctions run ~3–6 days, so steady-state document inflow is roughly **15–25 MB/day (~0.5–0.75 GB/month)** — measured one bootstrap day was 55 MB.
 
-Permanent archive (default: `EA_MEDIA_RETENTION_DAYS=0`, `EA_MEDIA_ARCHIVE_CAP_GB=8.5`): nothing collected is ever deleted. With the property/rental cover-image policy, stored images are only a few KB per lot (~0.2 MB/day), so documents (PDFs) are effectively the only growth driver; the 8.5 GB download cap is then years away. At the cap the tracker pauses new media downloads but keeps every lot, description, price, bid, observation, and document link forever inside the 10 GB free bucket. To re-enable full galleries, set `EA_SKIP_IMAGE_FAMILIES=none` and `EA_IMAGE_MODE=all`.
+Permanent archive (default: `EA_MEDIA_RETENTION_DAYS=0`, `EA_MEDIA_ARCHIVE_CAP_GB=8.5`): nothing collected is ever deleted. The whole bucket was 0.43 GB after the initial catch-up (media + 41 MB database + one backup). At ~15–25 MB/day, 12 months of document inflow adds ~5.5–9 GB, so the archive should stay inside the free 10 GB tier for **roughly a year** (landing near 6–8 GB, close to the 8.5 GB pause cap); heavier property weeks with 6 MB sale agreements or a larger vehicle batch could reach the cap sooner. At the cap the tracker pauses new media downloads but keeps every lot, description, price, bid, observation, and document link forever inside the 10 GB free bucket — nothing is deleted. To re-enable full galleries, set `EA_SKIP_IMAGE_FAMILIES=none` and `EA_IMAGE_MODE=all`.
 
 The `assets.downloaded_bytes` field in `health.json` reports retained media bytes. The rest of the state is deliberately small: `items` and `observations` grow with each lot and bid change (roughly tens of MB per year), `run_log` is capped at 500 rows, only `health.json` + daily active CSVs are committed to git, old `state/ea.sqlite` and backup versions are purged, and backups are 4 gzipped weekly copies. Expect the database and backups together to reach only a few hundred MB after several years.
 
