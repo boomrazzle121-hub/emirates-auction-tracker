@@ -26,17 +26,18 @@ DEFAULT_MEDIA_ARCHIVE_CAP_GB = 8.5  # stop new media downloads near B2 free-tier
 DEFAULT_IMAGE_FORMAT = "avif"
 DEFAULT_IMAGE_QUALITY = 20
 DEFAULT_IMAGE_MAX_EDGE = 360
+DEFAULT_IMAGE_MODE = "cover"
 
 # Number-plate lots are fully described by the listing API (number, code,
 # pattern, price, bids). Their detail pages add nothing useful, and plate
 # images are just a generated graphic of the text. Skip both to save storage.
 PLATE_FAMILIES = frozenset({"plates_online", "plates_buy_now", "plates_physical"})
 DETAIL_SKIP_FAMILIES = PLATE_FAMILIES
-DEFAULT_SKIP_IMAGE_FAMILIES = PLATE_FAMILIES
 KNOWN_FAMILIES = frozenset(
     {
         "vehicles",
         "properties",
+        "rentals",
         "surplus",
         "plates_online",
         "plates_buy_now",
@@ -45,6 +46,11 @@ KNOWN_FAMILIES = frozenset(
         "asset",
     }
 )
+# Store only one small cover image per property and per rental ("Spaces For
+# Rent"); all other families' images are skipped (their documents are still
+# downloaded). Override with EA_SKIP_IMAGE_FAMILIES / EA_IMAGE_MODE if you want
+# a wider image archive.
+DEFAULT_SKIP_IMAGE_FAMILIES = KNOWN_FAMILIES - {"properties", "rentals"}
 
 
 def parse_family_list(raw: str | None, default: frozenset[str] = frozenset()) -> frozenset[str]:
@@ -94,7 +100,7 @@ class Settings:
     image_width: int = DEFAULT_IMAGE_WIDTH
     image_height: int = DEFAULT_IMAGE_HEIGHT
     media_enabled: bool = True
-    image_mode: str = "all"  # "all" or "cover"
+    image_mode: str = DEFAULT_IMAGE_MODE  # "all" or "cover"
     media_public_url: str = ""
     optimize_images: bool = True
     image_format: str = DEFAULT_IMAGE_FORMAT  # "avif" (smallest) or "webp" (legacy fallback)
@@ -141,7 +147,7 @@ class Settings:
     ) -> "Settings":
         env = os.environ if env is None else env
         raw_dir = data_dir if data_dir is not None else env.get("EA_DATA_DIR", "data")
-        image_mode = (env.get("EA_IMAGE_MODE", "all") or "all").strip().lower()
+        image_mode = (env.get("EA_IMAGE_MODE", DEFAULT_IMAGE_MODE) or DEFAULT_IMAGE_MODE).strip().lower()
         if image_mode not in ("all", "cover"):
             image_mode = "all"
         image_format = (env.get("EA_IMAGE_FORMAT", DEFAULT_IMAGE_FORMAT) or DEFAULT_IMAGE_FORMAT).strip().lower()
@@ -219,6 +225,7 @@ class Settings:
 FAMILY_LABELS = {
     "vehicles": "Vehicles & Machinery",
     "properties": "Properties",
+    "rentals": "Spaces For Rent",
     "surplus": "General Items & Special Auctions",
     "plates_online": "Number Plates - Online",
     "plates_buy_now": "Number Plates - Buy Now",
@@ -303,7 +310,7 @@ _SOURCE_DEFS: list[tuple[str, int, str, str]] = [
     ("properties", 9, "/api/Properties", "properties"),
     ("surplus", 5, "/api/Surpluses", "surplus"),
     ("surplus", 38, "/api/Surpluses", "surplus"),
-    ("surplus", 39, "/api/Surpluses", "surplus"),
+    ("rentals", 39, "/api/Surpluses", "surplus"),
     ("surplus", 40, "/api/Surpluses", "surplus"),
     ("surplus", 41, "/api/Surpluses", "surplus"),
     ("surplus", 45, "/api/Surpluses", "surplus"),

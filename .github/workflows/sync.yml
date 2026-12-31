@@ -27,12 +27,12 @@ on:
         type: string
         default: "250"
       image_mode:
-        description: "Media scope: all gallery images, or cover image + documents only"
+        description: "Media scope: one cover image per property + documents only, or all gallery images"
         type: choice
         options:
-          - all
           - cover
-        default: all
+          - all
+        default: cover
       skip_media:
         description: "Skip media downloads for this run"
         type: boolean
@@ -165,7 +165,7 @@ jobs:
           REFRESH_DAYS: ${{ github.event.inputs.refresh_details_days || vars.EA_REFRESH_DETAILS_DAYS || '30' }}
           MAX_MEDIA_FILES: ${{ github.event.inputs.max_media_files || vars.EA_MAX_MEDIA_FILES || '800' }}
           MAX_MEDIA_MB: ${{ github.event.inputs.max_media_mb || vars.EA_MAX_MEDIA_MB || '250' }}
-          IMAGE_MODE: ${{ github.event.inputs.image_mode || vars.EA_IMAGE_MODE || 'all' }}
+          IMAGE_MODE: ${{ github.event.inputs.image_mode || vars.EA_IMAGE_MODE || 'cover' }}
           SKIP_MEDIA: ${{ github.event.inputs.skip_media || 'false' }}
           RETENTION_DAYS: ${{ github.event.inputs.media_retention_days || vars.EA_MEDIA_RETENTION_DAYS || '0' }}
         run: |

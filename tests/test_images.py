@@ -63,15 +63,17 @@ class SettingsEnvTests(unittest.TestCase):
         self.assertEqual(s.image_quality, 100)
         self.assertTrue(s.optimize_images)
 
-    def test_defaults_are_avif_20_360_and_skip_only_plates(self):
+    def test_defaults_are_avif_20_360_cover_properties_and_rentals_only(self):
+        from ea_tracker.config import KNOWN_FAMILIES
+
         s = Settings.from_env(data_dir="data", env={})
         self.assertEqual(s.image_format, "avif")
         self.assertEqual(s.image_quality, 20)
         self.assertEqual(s.image_max_edge, 360)
-        self.assertEqual(
-            s.skip_image_families,
-            frozenset({"plates_online", "plates_buy_now", "plates_physical"}),
-        )
+        self.assertEqual(s.image_mode, "cover")
+        self.assertEqual(s.skip_image_families, KNOWN_FAMILIES - {"properties", "rentals"})
+        self.assertNotIn("properties", s.skip_image_families)
+        self.assertNotIn("rentals", s.skip_image_families)
         # WebP fallback format gets its own sensible quality default.
         w = Settings.from_env(data_dir="data", env={"EA_IMAGE_FORMAT": "webp"})
         self.assertEqual(w.image_format, "webp")
@@ -189,7 +191,14 @@ class MediaOptimizationIntegrationTests(unittest.TestCase):
         source = jpeg_bytes(1600, 1200)
         url = "https://cdn.test/photo.jpg"
         with tempfile.TemporaryDirectory() as tmp:
-            settings = Settings(data_dir=Path(tmp), optimize_images=True, image_format="webp", image_max_edge=960)
+            settings = Settings(
+                data_dir=Path(tmp),
+                optimize_images=True,
+                image_format="webp",
+                image_max_edge=960,
+                image_mode="all",
+                skip_image_families=frozenset(),
+            )
             store = Store(settings.db_path)
             store.init_schema()
             d = ParsedDetail(

@@ -26,7 +26,7 @@ class FakeHttp:
 
 
 def _setup(td, assets):
-    settings = Settings(data_dir=Path(td))
+    settings = Settings(data_dir=Path(td), image_mode="all", skip_image_families=frozenset())
     store = Store(settings.db_path)
     store.init_schema()
     d = ParsedDetail(auction_type_id=4, lot_id="1", title="Car", images=[], documents=[])

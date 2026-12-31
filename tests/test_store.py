@@ -288,6 +288,12 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(len(plate_detail.documents), 1)
         self.assertEqual(apply_image_policy(d, {"properties"}), 0)
 
+        # Cover mode keeps only the first property image, all documents intact.
+        cover_detail = detail(type_id=9, images=3, docs=2)
+        self.assertEqual(apply_image_policy(cover_detail, set(), "cover"), 2)
+        self.assertEqual([img.position for img in cover_detail.images], [0])
+        self.assertEqual(len(cover_detail.documents), 2)
+
     def test_queue_skips_images_of_selected_families_but_keeps_documents(self):
         # Vehicle with an image + document, property with an image + document.
         self.store.save_detail(detail(type_id=4, lot="v1", images=1, docs=1), "https://x/v1", "2026-12-29T00:00:00Z")

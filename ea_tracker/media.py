@@ -112,22 +112,23 @@ def _ext_from_url(url: str) -> str | None:
     return m.group(1).lower() if m else None
 
 
-def apply_image_policy(detail: ParsedDetail, skip_families: Iterable[str]) -> int:
+def apply_image_policy(
+    detail: ParsedDetail, skip_families: Iterable[str], image_mode: str = "all"
+) -> int:
     """Drop gallery images of skipped families in place; documents are always kept.
 
-    Plate lots carry their full data as text (number, code, pattern, price), so
-    their generated plate graphic is not worth storing. The same switch can skip
-    vehicle/machinery photos if storage ever gets tight. Returns images dropped.
+    In ``cover`` mode only the first image (position 0) survives. Plate lots
+    carry their full data as text (number, code, pattern, price), so their
+    generated plate graphic is not worth storing. Returns images dropped.
     """
     fams = {str(f).strip().lower() for f in skip_families if str(f).strip()}
-    if not fams:
-        return 0
+    before = len(detail.images)
     family = family_for_type(detail.auction_type_id)
-    if family in fams and detail.images:
-        dropped = len(detail.images)
+    if family in fams:
         detail.images = []
-        return dropped
-    return 0
+    elif (image_mode or "all").strip().lower() == "cover":
+        detail.images = [img for img in detail.images if img.position == 0]
+    return before - len(detail.images)
 
 
 def download_pending(

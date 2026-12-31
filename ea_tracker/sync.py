@@ -355,7 +355,9 @@ def run_sync(
                 continue
             try:
                 with store.conn:
-                    images_skipped_policy += apply_image_policy(parsed, settings.skip_image_families)
+                    images_skipped_policy += apply_image_policy(
+                        parsed, settings.skip_image_families, settings.image_mode
+                    )
                     store.save_detail(parsed, url, now_detail)
                 details_ok += 1
             except Exception as exc:
