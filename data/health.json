@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "app_version": "1.0.0",
-  "generated_at": "2026-12-31T17:56:06Z",
+  "generated_at": "2026-12-31T23:36:14Z",
   "status": "ok",
   "database": {
-    "bytes": 41385984,
+    "bytes": 41406464,
     "total_items": 2366,
     "active_items": 1176,
     "items_by_status": {
@@ -17,7 +17,7 @@
       "skipped": 363,
       "unavailable": 2
     },
-    "observations": 6361,
+    "observations": 6507,
     "active_by_family": {
       "vehicles": 555,
       "surplus": 246,
@@ -147,32 +147,32 @@
   },
   "property_reopen": {
     "episodes": 12,
-    "open": 11,
+    "open": 10,
     "reopened": 1
   },
   "last_run": {
-    "id": 21,
-    "started_at": "2026-12-31T17:54:26Z",
-    "finished_at": "2026-12-31T17:56:06Z",
+    "id": 22,
+    "started_at": "2026-12-31T23:35:46Z",
+    "finished_at": "2026-12-31T23:36:14Z",
     "status": "ok",
     "mode": "sync",
     "exit_code": 0,
-    "prev_active": 1174,
+    "prev_active": 1176,
     "active_seen": 1176,
-    "new_items": 29,
-    "observations_added": 359,
-    "ended_count": 22,
-    "removed_count": 5,
-    "details_ok": 29,
+    "new_items": 0,
+    "observations_added": 146,
+    "ended_count": 0,
+    "removed_count": 0,
+    "details_ok": 0,
     "details_unavailable": 0,
     "details_errors": 0,
-    "assets_downloaded": 77,
+    "assets_downloaded": 0,
     "assets_failed": 0,
-    "bytes_downloaded": 15255058,
+    "bytes_downloaded": 0,
     "errors": [],
     "warnings": [],
     "summary": {
-      "prev_active": 1174,
+      "prev_active": 1176,
       "active_sources": [
         {
           "family": "vehicles",
@@ -269,29 +269,29 @@
       "problem_sources": [],
       "counts_at_snapshot": {
         "seen": 1176,
-        "new_items": 29,
-        "observations_added": 359,
-        "ended": 22,
-        "removed": 5,
+        "new_items": 0,
+        "observations_added": 146,
+        "ended": 0,
+        "removed": 0,
         "extended": 0,
         "reopened": 0
       },
       "property_reopen": {
         "status": "ok",
-        "listed": 11,
+        "listed": 10,
         "new_episodes": 0,
         "closed": {
           "reopened": 0,
-          "expired": 0,
+          "expired": 1,
           "gone": 0
         },
         "episodes_total": 12,
-        "episodes_open": 11,
+        "episodes_open": 10,
         "reopened_total": 1
       },
       "details": {
-        "candidates": 29,
-        "ok": 29,
+        "candidates": 0,
+        "ok": 0,
         "unavailable": 0,
         "errors": 0,
         "limit": 300,
@@ -327,18 +327,18 @@
           "surplus",
           "vehicles"
         ],
-        "images_skipped_by_policy": 549,
-        "attempted": 77,
-        "downloaded": 77,
+        "images_skipped_by_policy": 0,
+        "attempted": 0,
+        "downloaded": 0,
         "failed": 0,
-        "bytes_downloaded": 15255058,
+        "bytes_downloaded": 0,
         "budget_reached": false,
         "max_files": 600,
         "max_mb": 250,
         "archive_cap_gb": 8.5,
         "stored_media_bytes": 491149058
       },
-      "http_requests": 150,
+      "http_requests": 44,
       "app_version": "1.0.0",
       "parser_version": 1,
       "active_by_type_after": {
@@ -359,7 +359,7 @@
       "exports": {
         "items": 2366,
         "active_items": 1176,
-        "price_history": 6361,
+        "price_history": 6507,
         "assets": 56214,
         "property_documents": 89,
         "reopen_properties": 12
