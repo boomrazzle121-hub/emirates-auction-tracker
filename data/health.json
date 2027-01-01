@@ -1,27 +1,27 @@
 {
   "schema_version": 1,
   "app_version": "1.0.0",
-  "generated_at": "2027-01-01T06:51:09Z",
+  "generated_at": "2027-01-01T16:42:03Z",
   "status": "ok",
   "database": {
-    "bytes": 41435136,
+    "bytes": 41463808,
     "total_items": 2366,
-    "active_items": 1176,
+    "active_items": 1175,
     "items_by_status": {
-      "active": 1176,
+      "active": 1175,
       "ended": 1169,
-      "removed": 21
+      "removed": 22
     },
     "details_by_status": {
       "ok": 2001,
       "skipped": 363,
       "unavailable": 2
     },
-    "observations": 6657,
+    "observations": 6901,
     "active_by_family": {
       "vehicles": 555,
       "surplus": 246,
-      "plates_buy_now": 274,
+      "plates_buy_now": 273,
       "plates_online": 61,
       "properties": 34,
       "rentals": 6
@@ -67,7 +67,7 @@
         "auction_type_id": 23,
         "family": "plates_buy_now",
         "label": "Sharjah Plates Buy Now",
-        "count": 54
+        "count": 53
       },
       {
         "auction_type_id": 18,
@@ -151,18 +151,18 @@
     "reopened": 1
   },
   "last_run": {
-    "id": 23,
-    "started_at": "2027-01-01T06:50:41Z",
-    "finished_at": "2027-01-01T06:51:09Z",
+    "id": 24,
+    "started_at": "2027-01-01T16:41:35Z",
+    "finished_at": "2027-01-01T16:42:03Z",
     "status": "ok",
     "mode": "sync",
     "exit_code": 0,
     "prev_active": 1176,
-    "active_seen": 1175,
+    "active_seen": 1171,
     "new_items": 0,
-    "observations_added": 150,
+    "observations_added": 244,
     "ended_count": 0,
-    "removed_count": 0,
+    "removed_count": 1,
     "details_ok": 0,
     "details_unavailable": 0,
     "details_errors": 0,
@@ -241,8 +241,8 @@
           "family": "plates_buy_now",
           "auction_type_id": 16,
           "label": "Ras Al Khaimah Plates Buy Now",
-          "seen": 61,
-          "total_count": 61
+          "seen": 59,
+          "total_count": 59
         },
         {
           "family": "plates_buy_now",
@@ -255,8 +255,8 @@
           "family": "plates_buy_now",
           "auction_type_id": 23,
           "label": "Sharjah Plates Buy Now",
-          "seen": 53,
-          "total_count": 53
+          "seen": 51,
+          "total_count": 51
         },
         {
           "family": "plates_buy_now",
@@ -268,11 +268,11 @@
       ],
       "problem_sources": [],
       "counts_at_snapshot": {
-        "seen": 1175,
+        "seen": 1171,
         "new_items": 0,
-        "observations_added": 150,
+        "observations_added": 244,
         "ended": 0,
-        "removed": 0,
+        "removed": 1,
         "extended": 0,
         "reopened": 0
       },
@@ -348,7 +348,7 @@
         "14": 44,
         "16": 61,
         "18": 52,
-        "23": 54,
+        "23": 53,
         "27": 63,
         "39": 6,
         "40": 18,
@@ -358,8 +358,8 @@
       },
       "exports": {
         "items": 2366,
-        "active_items": 1176,
-        "price_history": 6657,
+        "active_items": 1175,
+        "price_history": 6901,
         "assets": 56214,
         "property_documents": 89,
         "reopen_properties": 12
