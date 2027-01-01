@@ -1,27 +1,27 @@
 {
   "schema_version": 1,
   "app_version": "1.0.0",
-  "generated_at": "2027-01-01T16:42:03Z",
+  "generated_at": "2027-01-01T23:36:12Z",
   "status": "ok",
   "database": {
-    "bytes": 41463808,
+    "bytes": 41500672,
     "total_items": 2366,
-    "active_items": 1175,
+    "active_items": 1171,
     "items_by_status": {
-      "active": 1175,
+      "active": 1171,
       "ended": 1169,
-      "removed": 22
+      "removed": 26
     },
     "details_by_status": {
       "ok": 2001,
       "skipped": 363,
       "unavailable": 2
     },
-    "observations": 6901,
+    "observations": 7119,
     "active_by_family": {
       "vehicles": 555,
       "surplus": 246,
-      "plates_buy_now": 273,
+      "plates_buy_now": 269,
       "plates_online": 61,
       "properties": 34,
       "rentals": 6
@@ -52,28 +52,28 @@
         "count": 63
       },
       {
-        "auction_type_id": 16,
-        "family": "plates_buy_now",
-        "label": "Ras Al Khaimah Plates Buy Now",
-        "count": 61
-      },
-      {
         "auction_type_id": 58,
         "family": "plates_online",
         "label": "UAE Plates",
         "count": 61
       },
       {
-        "auction_type_id": 23,
+        "auction_type_id": 16,
         "family": "plates_buy_now",
-        "label": "Sharjah Plates Buy Now",
-        "count": 53
+        "label": "Ras Al Khaimah Plates Buy Now",
+        "count": 59
       },
       {
         "auction_type_id": 18,
         "family": "plates_buy_now",
         "label": "Umm Al Quwain Plates Buy Now",
         "count": 52
+      },
+      {
+        "auction_type_id": 23,
+        "family": "plates_buy_now",
+        "label": "Sharjah Plates Buy Now",
+        "count": 51
       },
       {
         "auction_type_id": 14,
@@ -151,18 +151,18 @@
     "reopened": 1
   },
   "last_run": {
-    "id": 24,
-    "started_at": "2027-01-01T16:41:35Z",
-    "finished_at": "2027-01-01T16:42:03Z",
+    "id": 25,
+    "started_at": "2027-01-01T23:35:43Z",
+    "finished_at": "2027-01-01T23:36:12Z",
     "status": "ok",
     "mode": "sync",
     "exit_code": 0,
-    "prev_active": 1176,
+    "prev_active": 1175,
     "active_seen": 1171,
     "new_items": 0,
-    "observations_added": 244,
+    "observations_added": 218,
     "ended_count": 0,
-    "removed_count": 1,
+    "removed_count": 4,
     "details_ok": 0,
     "details_unavailable": 0,
     "details_errors": 0,
@@ -172,7 +172,7 @@
     "errors": [],
     "warnings": [],
     "summary": {
-      "prev_active": 1176,
+      "prev_active": 1175,
       "active_sources": [
         {
           "family": "vehicles",
@@ -270,9 +270,9 @@
       "counts_at_snapshot": {
         "seen": 1171,
         "new_items": 0,
-        "observations_added": 244,
+        "observations_added": 218,
         "ended": 0,
-        "removed": 1,
+        "removed": 4,
         "extended": 0,
         "reopened": 0
       },
@@ -346,9 +346,9 @@
         "5": 72,
         "9": 34,
         "14": 44,
-        "16": 61,
+        "16": 59,
         "18": 52,
-        "23": 53,
+        "23": 51,
         "27": 63,
         "39": 6,
         "40": 18,
@@ -358,8 +358,8 @@
       },
       "exports": {
         "items": 2366,
-        "active_items": 1175,
-        "price_history": 6901,
+        "active_items": 1171,
+        "price_history": 7119,
         "assets": 56214,
         "property_documents": 89,
         "reopen_properties": 12
