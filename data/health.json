@@ -1,26 +1,26 @@
 {
   "schema_version": 1,
   "app_version": "1.0.0",
-  "generated_at": "2027-01-01T23:36:12Z",
+  "generated_at": "2027-01-02T06:08:16Z",
   "status": "ok",
   "database": {
-    "bytes": 41500672,
-    "total_items": 2366,
-    "active_items": 1171,
+    "bytes": 41537536,
+    "total_items": 2374,
+    "active_items": 1179,
     "items_by_status": {
-      "active": 1171,
+      "active": 1179,
       "ended": 1169,
       "removed": 26
     },
     "details_by_status": {
-      "ok": 2001,
+      "ok": 2009,
       "skipped": 363,
       "unavailable": 2
     },
-    "observations": 7119,
+    "observations": 7209,
     "active_by_family": {
-      "vehicles": 555,
-      "surplus": 246,
+      "vehicles": 559,
+      "surplus": 250,
       "plates_buy_now": 269,
       "plates_online": 61,
       "properties": 34,
@@ -31,13 +31,13 @@
         "auction_type_id": 4,
         "family": "vehicles",
         "label": "Vehicles & Machinery",
-        "count": 555
+        "count": 559
       },
       {
         "auction_type_id": 41,
         "family": "surplus",
         "label": "General Items (Dubai Police)",
-        "count": 147
+        "count": 151
       },
       {
         "auction_type_id": 5,
@@ -120,16 +120,16 @@
   },
   "assets": {
     "downloaded_images": 114,
-    "downloaded_documents": 1255,
+    "downloaded_documents": 1256,
     "pending": 0,
     "failed": 0,
-    "downloaded_bytes": 491149058,
+    "downloaded_bytes": 491436153,
     "by_kind_status": [
       {
         "kind": "document",
         "status": "downloaded",
-        "count": 1255,
-        "bytes": 490844270
+        "count": 1256,
+        "bytes": 491131365
       },
       {
         "kind": "image",
@@ -146,40 +146,40 @@
     ]
   },
   "property_reopen": {
-    "episodes": 12,
-    "open": 10,
+    "episodes": 15,
+    "open": 13,
     "reopened": 1
   },
   "last_run": {
-    "id": 25,
-    "started_at": "2027-01-01T23:35:43Z",
-    "finished_at": "2027-01-01T23:36:12Z",
+    "id": 26,
+    "started_at": "2027-01-02T06:07:40Z",
+    "finished_at": "2027-01-02T06:08:16Z",
     "status": "ok",
     "mode": "sync",
     "exit_code": 0,
-    "prev_active": 1175,
-    "active_seen": 1171,
-    "new_items": 0,
-    "observations_added": 218,
+    "prev_active": 1171,
+    "active_seen": 1179,
+    "new_items": 8,
+    "observations_added": 90,
     "ended_count": 0,
-    "removed_count": 4,
-    "details_ok": 0,
+    "removed_count": 0,
+    "details_ok": 8,
     "details_unavailable": 0,
     "details_errors": 0,
-    "assets_downloaded": 0,
+    "assets_downloaded": 1,
     "assets_failed": 0,
-    "bytes_downloaded": 0,
+    "bytes_downloaded": 287095,
     "errors": [],
     "warnings": [],
     "summary": {
-      "prev_active": 1175,
+      "prev_active": 1171,
       "active_sources": [
         {
           "family": "vehicles",
           "auction_type_id": 4,
           "label": "Vehicles & Machinery",
-          "seen": 555,
-          "total_count": 555
+          "seen": 559,
+          "total_count": 559
         },
         {
           "family": "properties",
@@ -213,8 +213,8 @@
           "family": "surplus",
           "auction_type_id": 41,
           "label": "General Items (Dubai Police)",
-          "seen": 147,
-          "total_count": 147
+          "seen": 151,
+          "total_count": 151
         },
         {
           "family": "surplus",
@@ -268,30 +268,30 @@
       ],
       "problem_sources": [],
       "counts_at_snapshot": {
-        "seen": 1171,
-        "new_items": 0,
-        "observations_added": 218,
+        "seen": 1179,
+        "new_items": 8,
+        "observations_added": 90,
         "ended": 0,
-        "removed": 4,
+        "removed": 0,
         "extended": 0,
         "reopened": 0
       },
       "property_reopen": {
         "status": "ok",
-        "listed": 10,
-        "new_episodes": 0,
+        "listed": 13,
+        "new_episodes": 3,
         "closed": {
           "reopened": 0,
           "expired": 0,
           "gone": 0
         },
-        "episodes_total": 12,
-        "episodes_open": 10,
+        "episodes_total": 15,
+        "episodes_open": 13,
         "reopened_total": 1
       },
       "details": {
-        "candidates": 0,
-        "ok": 0,
+        "candidates": 8,
+        "ok": 8,
         "unavailable": 0,
         "errors": 0,
         "limit": 300,
@@ -327,22 +327,22 @@
           "surplus",
           "vehicles"
         ],
-        "images_skipped_by_policy": 0,
-        "attempted": 0,
-        "downloaded": 0,
+        "images_skipped_by_policy": 172,
+        "attempted": 1,
+        "downloaded": 1,
         "failed": 0,
-        "bytes_downloaded": 0,
+        "bytes_downloaded": 287095,
         "budget_reached": false,
         "max_files": 600,
         "max_mb": 250,
         "archive_cap_gb": 8.5,
-        "stored_media_bytes": 491149058
+        "stored_media_bytes": 491436153
       },
-      "http_requests": 44,
+      "http_requests": 53,
       "app_version": "1.0.0",
       "parser_version": 1,
       "active_by_type_after": {
-        "4": 555,
+        "4": 559,
         "5": 72,
         "9": 34,
         "14": 44,
@@ -352,17 +352,17 @@
         "27": 63,
         "39": 6,
         "40": 18,
-        "41": 147,
+        "41": 151,
         "45": 9,
         "58": 61
       },
       "exports": {
-        "items": 2366,
-        "active_items": 1171,
-        "price_history": 7119,
-        "assets": 56214,
+        "items": 2374,
+        "active_items": 1179,
+        "price_history": 7209,
+        "assets": 56215,
         "property_documents": 89,
-        "reopen_properties": 12
+        "reopen_properties": 15
       }
     }
   },
