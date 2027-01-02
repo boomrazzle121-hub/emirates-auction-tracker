@@ -1,25 +1,25 @@
 {
   "schema_version": 1,
   "app_version": "1.0.0",
-  "generated_at": "2027-01-02T06:08:16Z",
+  "generated_at": "2027-01-02T13:41:17Z",
   "status": "ok",
   "database": {
-    "bytes": 41537536,
-    "total_items": 2374,
-    "active_items": 1179,
+    "bytes": 41562112,
+    "total_items": 2383,
+    "active_items": 1188,
     "items_by_status": {
-      "active": 1179,
+      "active": 1188,
       "ended": 1169,
       "removed": 26
     },
     "details_by_status": {
-      "ok": 2009,
+      "ok": 2018,
       "skipped": 363,
       "unavailable": 2
     },
-    "observations": 7209,
+    "observations": 7393,
     "active_by_family": {
-      "vehicles": 559,
+      "vehicles": 568,
       "surplus": 250,
       "plates_buy_now": 269,
       "plates_online": 61,
@@ -31,7 +31,7 @@
         "auction_type_id": 4,
         "family": "vehicles",
         "label": "Vehicles & Machinery",
-        "count": 559
+        "count": 568
       },
       {
         "auction_type_id": 41,
@@ -120,16 +120,16 @@
   },
   "assets": {
     "downloaded_images": 114,
-    "downloaded_documents": 1256,
+    "downloaded_documents": 1262,
     "pending": 0,
     "failed": 0,
-    "downloaded_bytes": 491436153,
+    "downloaded_bytes": 493867012,
     "by_kind_status": [
       {
         "kind": "document",
         "status": "downloaded",
-        "count": 1256,
-        "bytes": 491131365
+        "count": 1262,
+        "bytes": 493562224
       },
       {
         "kind": "image",
@@ -147,39 +147,39 @@
   },
   "property_reopen": {
     "episodes": 15,
-    "open": 13,
+    "open": 11,
     "reopened": 1
   },
   "last_run": {
-    "id": 26,
-    "started_at": "2027-01-02T06:07:40Z",
-    "finished_at": "2027-01-02T06:08:16Z",
+    "id": 27,
+    "started_at": "2027-01-02T13:40:31Z",
+    "finished_at": "2027-01-02T13:41:17Z",
     "status": "ok",
     "mode": "sync",
     "exit_code": 0,
-    "prev_active": 1171,
-    "active_seen": 1179,
-    "new_items": 8,
-    "observations_added": 90,
+    "prev_active": 1179,
+    "active_seen": 1188,
+    "new_items": 9,
+    "observations_added": 184,
     "ended_count": 0,
     "removed_count": 0,
-    "details_ok": 8,
+    "details_ok": 9,
     "details_unavailable": 0,
     "details_errors": 0,
-    "assets_downloaded": 1,
+    "assets_downloaded": 6,
     "assets_failed": 0,
-    "bytes_downloaded": 287095,
+    "bytes_downloaded": 2430859,
     "errors": [],
     "warnings": [],
     "summary": {
-      "prev_active": 1171,
+      "prev_active": 1179,
       "active_sources": [
         {
           "family": "vehicles",
           "auction_type_id": 4,
           "label": "Vehicles & Machinery",
-          "seen": 559,
-          "total_count": 559
+          "seen": 568,
+          "total_count": 568
         },
         {
           "family": "properties",
@@ -268,9 +268,9 @@
       ],
       "problem_sources": [],
       "counts_at_snapshot": {
-        "seen": 1179,
-        "new_items": 8,
-        "observations_added": 90,
+        "seen": 1188,
+        "new_items": 9,
+        "observations_added": 184,
         "ended": 0,
         "removed": 0,
         "extended": 0,
@@ -278,20 +278,20 @@
       },
       "property_reopen": {
         "status": "ok",
-        "listed": 13,
-        "new_episodes": 3,
+        "listed": 11,
+        "new_episodes": 0,
         "closed": {
           "reopened": 0,
-          "expired": 0,
+          "expired": 2,
           "gone": 0
         },
         "episodes_total": 15,
-        "episodes_open": 13,
+        "episodes_open": 11,
         "reopened_total": 1
       },
       "details": {
-        "candidates": 8,
-        "ok": 8,
+        "candidates": 9,
+        "ok": 9,
         "unavailable": 0,
         "errors": 0,
         "limit": 300,
@@ -327,22 +327,22 @@
           "surplus",
           "vehicles"
         ],
-        "images_skipped_by_policy": 172,
-        "attempted": 1,
-        "downloaded": 1,
+        "images_skipped_by_policy": 327,
+        "attempted": 6,
+        "downloaded": 6,
         "failed": 0,
-        "bytes_downloaded": 287095,
+        "bytes_downloaded": 2430859,
         "budget_reached": false,
         "max_files": 600,
         "max_mb": 250,
         "archive_cap_gb": 8.5,
-        "stored_media_bytes": 491436153
+        "stored_media_bytes": 493867012
       },
-      "http_requests": 53,
+      "http_requests": 59,
       "app_version": "1.0.0",
       "parser_version": 1,
       "active_by_type_after": {
-        "4": 559,
+        "4": 568,
         "5": 72,
         "9": 34,
         "14": 44,
@@ -357,10 +357,10 @@
         "58": 61
       },
       "exports": {
-        "items": 2374,
-        "active_items": 1179,
-        "price_history": 7209,
-        "assets": 56215,
+        "items": 2383,
+        "active_items": 1188,
+        "price_history": 7393,
+        "assets": 56221,
         "property_documents": 89,
         "reopen_properties": 15
       }
